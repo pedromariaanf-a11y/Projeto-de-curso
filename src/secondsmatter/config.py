@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from dotenv import load_dotenv
 
-LLM_MODEL = "claude-opus-5-5"
+LLM_MODEL = "claude-haiku-5-5"
 
 
 @dataclass(frozen=True)

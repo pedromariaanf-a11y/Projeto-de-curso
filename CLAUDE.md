@@ -33,8 +33,9 @@ Every member must be able to defend every line at the defence, including AI-writ
 - Plan the next step, not the project. Choose the smallest increment that makes something
   work end to end.
 - **Do not record decisions about the future in this file.** When a choice comes up,
-  present the options and the trade-offs, let the team decide, and write the decision in
-  `docs/DEVELOPMENT_STATUS.md` once it has been made and tried.
+  present the options and the trade-offs and let the team decide. Write the decision in
+  `docs/DECISIONS.md` — the choice, why, and **why not the alternatives**, because the
+  defence asks for both — and record it in `docs/DEVELOPMENT_STATUS.md` once it works.
 - Ask when unsure. Never invent a course requirement or assume the instructor approved
   something.
 - The course documents in `docs/reference/` take precedence over this file.

@@ -1,0 +1,337 @@
+# Decisions
+
+Every choice the team has made, why it was made, and **why not the alternatives**. At the
+defence any member can be asked why the project is built this way and not another way;
+this file is the answer, and the technical proposal is where each one is argued in public.
+
+How to use it. One entry per decision. When a decision changes, edit its entry and say
+what changed it — do not delete the old reasoning, because "we tried X and it failed" is a
+better answer at the defence than "we chose Y". Decisions that are not yet made are at the
+bottom, with their options and their deadline; the day one is made it moves up.
+
+`§` references point to sections of `docs/TECHNICAL_PROPOSAL.md`.
+
+---
+
+## Problem and scope
+
+### D1 — The city and the dataset: San Francisco, DataSF `nuek-vuh3`
+
+**Decided** before 13 Nov 2026 · working · §3, §6.5
+
+**Why.** A fleet simulation has to know *which* unit was sent and *for how long it was
+busy*. `nuek-vuh3` gives one row per unit sent, with dispatch, on-scene and available
+timestamps and a unit identifier. It is updated daily and an extract is reproducible from
+one command.
+
+**Alternatives, and why not.**
+- *NYC EMS incident dispatch data* (named in the Week 3 proposal) — incident-level only, so
+  it cannot say how long a unit was occupied. The fleet simulation would have no basis.
+- *Lisbon INEM/SNS data* — incident-level records are not public. Everything we could build
+  would be assumption-driven, and placing it next to real data invites the wrong
+  conclusion. Lisbon remains the motivation and the future work.
+
+**What would change it.** Anonymised incident-level INEM data becoming available. It would
+replace part of the simulated layer, not the method.
+
+### D2 — Scope: dispatch and coverage only
+
+**Decided** 4 Dec 2026 · §3, §7.2, §7.3
+
+**Why.** One month, four students, and none of the AI side built. Dispatch plus coverage is
+enough to exercise all six required components end to end; adding more puts them at risk.
+
+**Alternatives, and why not.**
+- *Demand forecasting by area and time* (Week 3 proposal) — a model and an error evaluation
+  of its own. It does not make the dispatch recommendation better within a month.
+- *Relocation optimisation* (Week 3 proposal) — needs forecast demand to be worth anything,
+  and an optimisation model on top of it. One step further away than forecasting.
+
+**What would change it.** Nothing before 3 January. Both are named in §7.3 as deliberately
+left out, so the final delivery is judged against the narrower promise.
+
+### D3 — Two indicators: coverage rate at a 10-minute threshold, and expected response time
+
+**Decided** 4 Dec 2026 · §5.5, §7.2
+
+**Why.** The trade-off the project exists to show has two sides: how fast this call is
+served, and what the next call loses. One number cannot carry both. Both are computed
+before and after sending a unit, so the dispatcher sees the cost of the choice.
+
+**Alternatives, and why not.**
+- *Only the expected response time* — hides exactly the cost the project is about.
+- *Only the coverage rate* — says nothing about the incident in front of the dispatcher.
+- *A 90th-percentile response time* — closer to how real services are measured, but it needs
+  a distribution per zone that our simulated fleet does not justify yet.
+
+### D4 — The safety boundary: recommend only, a person confirms
+
+**Decided** 4 Dec 2026 · §3, §4, §5.5
+
+**Why.** The Week 3 proposal asked the instructor whether any automated action was
+acceptable and received no written answer. With lives in the scenario, the conservative
+reading is the only defensible one: exactly one tool changes state, the interface asks
+before it runs, and the model never assesses clinical priority.
+
+**Alternatives, and why not.**
+- *Auto-dispatch of the top option in the demonstration* — more impressive for thirty
+  seconds, indefensible for the rest of the defence, and outside the project's own safety
+  boundary.
+
+---
+
+## The AI side
+
+### D5 — Provider and model: Anthropic, `claude-haiku-5-5`
+
+**Decided** 4 Dec 2026 · not yet tried · §6.1
+
+**Why.** The provider gives strict tool schemas, so an answer the code acts on is validated
+by the provider instead of parsed out of prose. The model inside that provider was chosen
+on cost: `claude-haiku-5-5` is the smallest of the current generation ($0.10 / $0.50 per
+million input / output tokens, against $4 / $20 for the largest), which keeps a development
+cycle of several hundred test conversations near one euro.
+
+**Alternatives, and why not.**
+- *A larger Claude model* — chooses among tools more reliably, and costs roughly forty times
+  as much per token. Reversible in one line (`LLM_MODEL` in `config.py`), so it is the
+  decision we can afford to get wrong.
+- *A local open-weights model* — no API cost and no key, but tool-calling reliability and
+  the hardware the team has make it the larger risk, not the smaller one.
+
+**What would change it.** The evaluation set (D15). If the small model picks the wrong tools
+in the 12 cases, the model changes — that is what the eval is for. Course-provided API keys
+would also remove the cost argument.
+
+### D6 — Structured output: two schemas, `IncidentDraft` and `DispatchRecommendation`
+
+**Decided** 4 Dec 2026 · not yet tried · §5.3
+
+**Why.** Exactly two answers are consumed by code, so exactly two are schema-bound. The
+prose the dispatcher reads stays prose. Strict tool schemas mean a malformed field is the
+provider's error, not a parsing bug of ours.
+
+**Alternatives, and why not.**
+- *Parsing JSON out of the model's prose* — the failure mode the required component exists to
+  rule out.
+- *One large schema for the whole answer* — forces the model to fill fields it has no reason
+  to produce yet, and makes a partial answer impossible.
+
+**Related.** A validation error is returned to the model as a tool result rather than raised,
+so the conversation can correct itself; after one failed correction the agent stops and says
+so. See D11.
+
+### D7 — The agent is never forced: `tool_choice` stays on `auto`
+
+**Decided** 4 Dec 2026 · not yet tried · §5.3, §10.1
+
+**Why.** The required component asks for an agent that *chooses* its tools. Forcing the first
+call would weaken exactly that, and several current Claude models reject a forced
+`tool_choice` outright, so a design that depended on one would not survive a change of model.
+The system prompt and the tool descriptions do the steering instead.
+
+**Alternatives, and why not.**
+- *Forcing the first tool call* — above.
+- *A fixed code-driven workflow* — explicitly does not count as a conversational agent.
+
+### D8 — Five granular tools; only `confirm_dispatch` writes, and it asks first
+
+**Decided** 4 Dec 2026 · not yet tried · §5.5
+
+**Why.** Granular tools are what make a chained request visible: one dispatcher message
+produces five tool calls in one trace. One writing tool is the whole safety property in a
+single place, easy to audit and easy to defend.
+
+**Alternatives, and why not.**
+- *One large `recommend_units` tool* — the model would call it once and the agent requirement
+  would be met on paper only; nothing to chain, nothing to see in the trace.
+- *Several tools that write* — every one of them would need its own confirmation, and the
+  safety property would be spread across the codebase instead of living in one function.
+
+### D9 — The protocol document decides eligibility, on the main path
+
+**Decided** 4 Dec 2026 · not yet tried · §5.6
+
+**Why.** The required component rejects "an upload control that does nothing". Here
+`list_available_units` asks `protocol.py` which unit types serve this call type, so without
+the document there is no eligibility at all, and every candidate carries the rule that
+justifies it. The rule is quoted in the recommendation.
+
+**Alternatives, and why not.**
+- *Eligibility hard-coded in Python, the document only cited in answers* — simpler, and the
+  document stops being load-bearing: remove it and the application still works, which is the
+  definition of the feature not counting.
+- *A separate `lookup_protocol_rule` tool* — a sixth tool the model might not call, which
+  would make the citation optional. Folding it into `list_available_units` makes it certain.
+
+### D10 — Tracing: Langfuse Cloud EU, prompts and responses recorded, kept 30 days
+
+**Decided** 4 Dec 2026 · not yet tried · §5.8, §6.4
+
+**Why.** Hosted, so the deployed application can send traces with no collector to run; an EU
+region, for a project written under GDPR; a free tier that fits four students. Prompts and
+responses are recorded because opening the trace of a wrong answer and seeing what the model
+was actually asked is the only way to fix it — and the application processes no personal
+data, so there is nothing sensitive in them. Thirty days covers the project and the defence.
+
+**Alternatives, and why not.**
+- *A local OpenTelemetry collector with Arize Phoenix* — free and private, but not reachable
+  from the deployed application, and the requirement says *including in the deployed app*.
+  Kept as the fallback if Langfuse is not working by 14 Dec.
+- *Not recording prompts* — would satisfy the letter of the requirement and remove the ability
+  to debug, which is the point of it.
+
+### D11 — Failures: transient ones retried twice, everything else returned to the agent
+
+**Decided** 4 Dec 2026 · not yet tried · §5.5
+
+**Why.** The required component says a tool failure must come back as a result the agent can
+act on. A rate limit or a 5xx is worth retrying; a unit that does not exist is not — it is
+information the agent should use to answer differently.
+
+**Alternatives, and why not.**
+- *Raising exceptions* — kills the conversation and loses the context the dispatcher built.
+- *Retrying everything* — turns a permanent error into a slow permanent error, and hides it
+  from the trace.
+
+---
+
+## Architecture and delivery
+
+### D12 — Seven layers in one process, and a layer may only call the layer below it
+
+**Decided** 4 Dec 2026 · partly working · §5.1
+
+**Why.** It is what makes the model replaceable in one line and the dispatch logic testable
+without an API key. The interface builds no prompts and makes no decisions, so the logic is
+never trapped in the UI.
+
+**Alternatives, and why not.**
+- *A FastAPI backend with a thin client* — separates the layers at the process level and is
+  the stronger engineering answer; see D13 for why not now. The layer rule is what keeps it
+  possible later without a rewrite.
+- *Fewer layers* — the course requires interface, logic, provider access, tools, and
+  configuration/prompts to be kept apart; collapsing any two of them fails the requirement.
+
+### D13 — Interface and deployment: Streamlit on Streamlit Community Cloud
+
+**Decided** before 13 Nov 2026, re-examined 4 Dec 2026 · working · §6.2
+
+**Why.** A public URL at no cost, redeployed on every push, with a place to hold the API key,
+and the team already has it running. Four Python-only students have one month and no AI
+component built yet; December spent on plumbing is December not spent on the six required
+components.
+
+**Alternatives, and why not.** In the class of 13 Nov 2026 it was said that another frontend
+and another deployment route are valued. We re-examined and kept Streamlit anyway:
+- *FastAPI backend + Streamlit as a thin HTTP client* — all Python, lowest risk of the
+  alternatives, still a second process and a protocol to design and debug.
+- *FastAPI + Dash or NiceGUI* — the same cost plus a framework nobody on the team knows.
+- *A hand-written HTML/JS frontend* — the hardest for a Python-only team to defend line by
+  line at the defence, which is itself a grading criterion.
+
+**What we lose, and say so.** One process, no HTTP interface for other clients, state that
+lives only in the user's session.
+
+**What would change it.** The six components finished early with time to spare. The layer
+rule (D12) means the split would not be a rewrite.
+
+### D14 — Storage: Parquet snapshots for history, in-process memory for the simulation
+
+**Decided** 4 Dec 2026 · partly working · §6.3
+
+**Why.** The historical extract is built offline and never fetched at request time, so a
+demonstration cannot fail because an external dataset is unreachable. The simulated fleet
+state belongs to the conversation and is meant to disappear with it.
+
+**Alternatives, and why not.**
+- *SQLite* — nothing in scope needs to survive a restart; a schema would be weight without a
+  use.
+- *Calling DataSF at request time* — a live external dependency in the middle of a demo.
+
+**Open consequence.** `data/` is not in Git, so the deployed application has nothing to read.
+See open decision O3.
+
+### D15 — An evaluation set of 12 cases, built last
+
+**Decided** 4 Dec 2026 · §7.2, §8
+
+**Why.** The Project Guidelines recommend 10–20 cases rather than requiring them. It is also
+the only way to answer "does the small model pick the right tools" with evidence instead of
+an opinion (D5), which is why it is built even though it is optional — and why it is the
+first thing dropped if the required components are at risk.
+
+**Alternatives, and why not.**
+- *No evaluation set* — leaves D5 undefendable.
+- *Twenty cases* — more cost and more time for the same argument.
+
+### D16 — Packaging: Python 3.12, `uv`, committed lockfile, notebooks in their own group
+
+**Decided** before 13 Nov 2026 · working · §6.6
+
+**Why.** Four machines and one deployment install exactly the same versions. The Jupyter
+stack sits in its own group, so a plain `uv sync` — what the deployment runs — leaves 22
+packages out.
+
+**Alternatives, and why not.**
+- *pip + `requirements.txt`* — no lockfile by default, so "it works on my machine" becomes a
+  December problem.
+- *conda* — heavier, and the deployment target expects a pip-style environment.
+
+**Trade-off.** `uv` is newer and less widely known, so the README must give the exact commands
+for a fresh clone.
+
+### D17 — Git: small commits straight to `main`, no branches or pull requests
+
+**Decided** before 13 Nov 2026 · working
+
+**Why.** Four people working on different modules, and only the default branch is graded. A
+branch per step would cost more than it protects. Each module has one owner, and a second
+member reads it before it is considered finished — at the defence anyone can be asked about
+any line, including AI-written ones.
+
+**Alternatives, and why not.**
+- *Feature branches and pull requests* — the professional default, and the right one for a
+  larger team or a longer project; here it adds ceremony to a four-week sprint where nobody is
+  blocking anybody.
+
+---
+
+## Still open
+
+Each has a deadline, because an open decision stops being harmless on the day the work needs
+it. These are also §10.3 of the technical proposal.
+
+### O1 — How the ETA is estimated · due 10 Dec 2026
+
+Nothing in the architecture depends on it (the tool interface is the same either way), but
+the simulation cannot be built without it.
+
+- *Historical medians by zone pair* from the 2025 responses, with a city-wide fallback where a
+  pair was never seen. Defensible straight from the data, needs no external service; silent on
+  traffic and time of day, and sparse for rare pairs. **Current preference.**
+- *Straight-line distance at an assumed average speed* — simple and complete, but an assumption
+  the data does not support, and San Francisco's geography punishes it.
+- *A routing service* — realistic, and an external dependency with a key and a rate limit at
+  request time, which D14 argues against.
+
+### O2 — The origin of the operational protocol document · due 19 Dec 2026
+
+- *Written by the team* from the dataset's own call types, labelled a synthetic protocol for a
+  simulation. Fully in our control; no external authority behind it.
+- *Adapted from a published EMS protocol*, cited. More credible; carries the risk of
+  misrepresenting a real agency's rules, which a simulation must not do.
+- *A public Portuguese triage document* — fits the Lisbon motivation, not the San Francisco
+  data.
+
+Whichever is chosen, the document is labelled as used for an academic simulation and is quoted
+rather than paraphrased.
+
+### O3 — Which summary tables are committed to Git · due 14 Dec 2026
+
+- *A small set of aggregates* (the fleet table and a zone-level demand summary, a few hundred
+  kilobytes) as a documented exception to the no-data-in-Git rule. **Current preference.**
+- *Build the snapshot at first run on the deployed app* — keeps Git clean, makes the demo depend
+  on an external request (D14).
+- *A tiny synthetic fixture only* — smallest repository, but the deployed demonstration would
+  then show numbers not derived from real data.

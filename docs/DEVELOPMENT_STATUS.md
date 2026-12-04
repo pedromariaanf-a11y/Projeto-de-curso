@@ -1,15 +1,17 @@
 # Development Status
 
-_Last updated: 2026-11-13. Update this file whenever a step is finished._
+_Last updated: 2026-12-04. Update this file whenever a step is finished._
 
 This file records what is done, what is open and what comes next. Course requirements are
-in `docs/COURSE.md`; data notes are in `docs/DATA.md`.
+in `docs/COURSE.md`; data notes are in `docs/DATA.md`; **every choice the team has made,
+with the alternatives it beat, is in `docs/DECISIONS.md`** — that is the file to read
+before the defence.
 
 ## Deadlines
 
 | Milestone | Date | Status |
 |---|---|---|
-| Technical proposal (`TeamName_TechnicalProposal.pdf`) | 6 Dec 2026, 23:59 | Not started |
+| Technical proposal (`SecondsMatter_TechnicalProposal.pdf`) | 6 Dec 2026, 23:59 | Written; waiting on the team to check section 9 and submit |
 | Final submission (repo + Moodle zip) | 3 Jan 2027, 23:59 | In progress |
 
 ## Done
@@ -26,6 +28,7 @@ in `docs/COURSE.md`; data notes are in `docs/DATA.md`.
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Tests:** 4, passing with `uv run pytest`.
+- **Technical proposal** (4 Dec 2026): `docs/TECHNICAL_PROPOSAL.md` is the source, `docs/images/architecture.svg` the layer-and-request diagram, and `docs/SecondsMatter_TechnicalProposal.pdf` the file to submit (18 pages, via `.docx` and Word). The architecture of section 5 is designed, not built. Sections 7 and 8 are compared against the final delivery, so they are a commitment: read them before changing scope.
 
 ## Required components
 
@@ -35,10 +38,10 @@ in `docs/COURSE.md`; data notes are in `docs/DATA.md`.
 | 2. Conversational agent | Not started: chat input disabled |
 | 3. Tools + `docs/TOOLS.md` | Not started |
 | 4. Documents | Not started |
-| 5. Layered architecture | Started: config, data and interface are separate |
-| 6. Tracing | Not started |
-| Evaluation set (10–20 cases) | Recommended, not required — see Open questions |
-| `docs/ARCHITECTURE.md` | Not started |
+| 5. Layered architecture | Designed (proposal §5.1); config, data and interface are separate today |
+| 6. Tracing | Not started: Langfuse account not created |
+| Evaluation set (10–20 cases) | Decided: 12 cases, built 23–27 Dec (D15) |
+| `docs/ARCHITECTURE.md` | Not started: 28–31 Dec |
 
 ## Known limitations
 
@@ -46,29 +49,37 @@ in `docs/COURSE.md`; data notes are in `docs/DATA.md`.
 - 1,326 of 369,089 responses (0.4%) have impossible negative durations, stored as empty. Quality findings are for 2025 only.
 - The source has no fleet rosters, shifts or vehicle GPS, so unit availability will be **simulated**.
 - No API key on the deployed app, so the sidebar says the key is not set. Expected until the agent exists.
+- `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - No written instructor feedback on the Week 3 proposal; section 3 of the technical proposal must say so.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 
 ## Open questions
 
-Choices that are **not** decided. They used to sit in `CLAUDE.md` as if they were
-settled; they belong here until the team picks one and tries it. Record the answer under
-"Done" once it works.
+Writing the technical proposal settled most of what used to be on this list — scope,
+indicators, provider and model, tools, documents, tracing, failure handling, storage,
+layers, frontend, evaluation set. Each is now an entry in `docs/DECISIONS.md` with the
+alternatives it beat, which is also the answer to "why not X?" at the defence. **A
+decision there is made, not tried**: it moves to "Done" here once it works in the code.
 
-| Question | Notes |
-|---|---|
-| Tracing provider | Langfuse Cloud EU was pencilled in but never tried. Nothing installed yet. |
-| Evaluation set | The course only recommends it. Build 10–20 cases, or skip? |
-| Document grounding | Must answers cite which document they used, or is reading it enough? |
-| Trace privacy | Do we log prompts and responses, and for how long do traces live? |
-| Persistent state | Parquet snapshots work for data. Is SQLite needed for anything? |
-| Architecture layers | How many layers the course requirement actually needs here. |
-| Tool failure handling | Which failures are retried, and how many times. |
-| Planning scope | Are demand forecasting and relocations in scope at all, or dispatch only? |
-| MVP interaction | The exact end-to-end flow the demo shows — to be designed, not assumed. |
-| Frontend & deployment | Raised in class on 13 Nov 2026: a non-Streamlit frontend and another way of deploying are valued. The guidelines make Interface and Deployment both "any", and require agreeing any choice outside what is taught with the instructor **before** building on it. Shapes considered: a FastAPI backend with Streamlit as a thin HTTP client (all Python, lowest risk); the same backend with Dash or NiceGUI; the same backend with a hand-written HTML/JS page (the team is Python-only, so the hardest to defend). One repository with `backend/` and `frontend/`, not two repositories, because the submission is one repo plus one zip. Parked until the feature scope is decided. |
-| Data source vs. proposal | The Week 3 proposal names NYC EMS and Lisbon INEM data; the repo uses San Francisco `nuek-vuh3`. "Technical proposal against delivery" is graded, so section 7 must state San Francisco and say why it changed. |
+Three are genuinely still open. They have deadlines because an open decision stops being
+harmless on the day the work needs it. Options and trade-offs are in `docs/DECISIONS.md`
+(O1–O3) and in section 10.3 of the proposal.
+
+| Open | Due | Blocks |
+|---|---|---|
+| O1 How the ETA is estimated | 10 Dec 2026 | The fleet simulation (11–14 Dec) |
+| O3 Which summary tables are committed to Git | 14 Dec 2026 | Numbers on the deployed app |
+| O2 Where the operational protocol document comes from | 19 Dec 2026 | The documents component (19–22 Dec) |
 
 ## Next step
 
-**Simulation:** a synthetic fleet built from the real 2025 ambulance units, plus deterministic eligibility, ETA and coverage-impact calculations, with tests. It also decides which small summary tables the deployed app reads (those get committed, with a one-line exception added to `CLAUDE.md`). The agent's tools need these numbers before the agent itself is worth building.
+**The vertical slice (7–10 Dec), before any feature is widened.** One model call through a
+new `llm.py`, the system prompt and the first schema in `prompts.py` and `schemas.py`, one
+real tool (`list_available_units`) over a stub fleet, `tracing.py`, the API key in
+Streamlit Secrets, and **one complete trace of one request visible in Langfuse from the
+deployed application**.
+
+The order is deliberate and is argued in section 10.2 of the proposal: nothing of the AI
+side exists yet, so the risk worth killing first is "the pieces do not connect", not "a
+calculation is imprecise". The simulation, the real ETA and the coverage metrics come next
+(11–18 Dec) and need O1 answered by 10 Dec.
