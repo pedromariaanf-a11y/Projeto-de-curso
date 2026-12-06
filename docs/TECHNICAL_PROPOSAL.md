@@ -301,8 +301,8 @@ recommendation, so the dispatcher sees why a unit is eligible and not only that 
 fastest.
 
 Reading the document is a working part of the application, not an upload that sits unused:
-without the protocol there is no eligibility, and the explanations lose their
-justification. Which document we use is still open, and is recorded in section 10.3.
+without the protocol there is no eligibility. Which document we use is still open, and is
+recorded in section 10.3.
 
 ### 5.7 Configuration, prompts and schemas
 
@@ -342,8 +342,10 @@ running application never calls it, so a demonstration cannot fail because an ex
 dataset is unreachable.
 
 The application processes no personal data. The incidents and the fleet state are inputs we
-set, and the interface asks the dispatcher not to type personal or patient information. The
-historical dataset contains no identifiable patient data.
+set, the interface asks the dispatcher not to type personal or patient information, and the
+historical dataset contains no identifiable patient data. Because the address is public, that request is not on its own a
+guarantee, which is the second reason the deployed application records no message text
+(5.8): nothing written into it is kept once the session ends.
 
 Users are told they are interacting with an AI system in the interface itself, above the
 conversation, as Article 50 of the EU AI Act requires. A second notice states that
@@ -355,7 +357,7 @@ not assess clinical priority. Both notices are already in the deployed applicati
 ## 6. Technical choices
 
 Every choice below is inside the set the course teaches, so none of them needed prior
-agreement. What follows is why each one serves this project, and what it costs.
+agreement.
 
 ### 6.1 Provider and model
 
@@ -524,7 +526,7 @@ this plan.
 | 19-22 Dec | protocol.py: the document split into numbered rules, eligibility decided by the document inside list_available_units, and the rule quoted in each recommendation. Due on 19 Dec: which document we use, and the ceiling of 5.5 (10.3). |
 | 23-27 Dec | The interface: the conversation, the ranked options, the confirmation dialog, error handling, and the measured, estimated and assumed labels. The 12-case evaluation set and its scoring script. |
 | 28-31 Dec | The README written from a fresh clone and verified by a member who has not set the project up before; docs/ARCHITECTURE.md; the clean-clone test; a full rehearsal of the pitch and the live demo. |
-| 1-3 Jan | Margin for what slipped, then the submission: every branch merged into the default branch, mb-cardoso confirmed as a collaborator on the repository, the public URL in the README, and the same code on Moodle as SecondsMatter_FinalProject.zip. No new features. |
+| 1-3 Jan | Margin for what slipped, then the submission: every branch merged into the default branch, mb-cardoso confirmed as a collaborator, and the same code on Moodle as SecondsMatter_FinalProject.zip. No new features. |
 
 How we plan: one small step at a time, reviewed before the next one starts.
 docs/DEVELOPMENT_STATUS.md is our shared log of what is done, what is open and what is
@@ -588,7 +590,7 @@ docs/DEVELOPMENT_STATUS.md carries the state of play between sessions.
 | API cost and rate limits | A demonstration is a handful of requests, and the evaluation set runs on demand, never in a pipeline. Transient failures are retried twice and then surfaced. |
 | January exams | Everything substantive lands by 31 December, and 1 to 3 January is margin. |
 | A member becomes unavailable | One owner per module, but docs/TOOLS.md, docs/ARCHITECTURE.md and docs/DEVELOPMENT_STATUS.md are kept current so another member can pick a module up, and every module is read by a second person. |
-| The deployment behaves differently from a laptop | The key lives only in Streamlit Secrets, the lockfile makes the installed versions identical, and the clean-clone test on 28-31 December is run by someone who has never set the project up. A deployed application with no traffic goes to sleep, so it is opened and woken before the defence starts, not during it. |
+| The deployment behaves differently from a laptop | The key lives only in Streamlit Secrets, the lockfile makes the installed versions identical, and the clean-clone test on 28-31 December is run by someone who has never set the project up. An application with no traffic sleeps, so it is woken before the defence starts, not during it. |
 | The prototype is mistaken for a real system | The notices are already in the interface, every figure is labelled measured, estimated or assumed, and nothing is dispatched without a human confirmation. |
 
 ### 10.3 Decisions still open, with their options
