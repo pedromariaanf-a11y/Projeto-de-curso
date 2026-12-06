@@ -294,6 +294,33 @@ any line, including AI-written ones.
 
 ---
 
+### D18 — Priority is an input; the protocol's target time is a constraint, not a weight
+
+**Decided** 6 Dec 2026 · not yet built · §5.3, §5.5
+
+**Why.** Urgency has to reach the decision, or the recommendation is wrong exactly where it
+matters most, but assessing it is outside the safety boundary. So it arrives as an input: in
+a real centre the call-taker sets the priority with a triage protocol *before* the resource
+decision, and our system lives after that point. The protocol document turns the priority
+into a target response time; the target is a hard constraint on which units may be offered;
+coverage only orders the units that already meet it. The system therefore changes behaviour
+with urgency without anyone having assessed urgency.
+
+**Alternatives, and why not.**
+- *The model infers severity from the free text* — a clinical judgement, and the one thing
+  §5.9 and the project's safety boundary say we do not do. It is also the field with the
+  worst consequence if the model is wrong.
+- *Ignore priority and order by time and coverage alone* — gives the wrong answer on urgent
+  calls, which are the calls the system exists for.
+- *A weighted score, for example 0.7 × time + 0.3 × coverage* — the obvious first idea and
+  the worst of the three. It trades minutes against coverage continuously, so there is always
+  some amount of coverage that outweighs arriving later at a life-threatening call, and
+  choosing the weight is a clinical judgement wearing the costume of a parameter. A
+  constraint cannot make that trade at all.
+
+**What would change it.** A protocol document with no target times (O2), which would force
+the targets to be ours and therefore an assumption to label as one.
+
 ## Still open
 
 Each has a deadline, because an open decision stops being harmless on the day the work needs

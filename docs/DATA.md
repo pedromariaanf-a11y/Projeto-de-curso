@@ -50,6 +50,10 @@ a smaller scale: 33,196 response rows for 16,374 incidents.
   unverified. `als_unit` is the observed field.
 - The 2025 snapshot has 124 distinct ambulance units, a median of 8.2 min from dispatch
   to on-scene and 70.2 min busy.
+- `original_priority` and `final_priority` are extracted and kept, and `final_priority` has
+  only two levels in 2025: `3` (103,907 incidents) and `2` (79,418). **What each code means
+  is not confirmed** against the dataset's own documentation. Nothing about urgency may rest
+  on it until someone checks, and until then it is a label, not a severity.
 
 ## Quality findings (period-specific — revalidate for any other period)
 

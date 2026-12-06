@@ -202,12 +202,16 @@ schemas.py. The first is an incident draft, produced from the dispatcher's free 
 | IncidentDraft | What it holds |
 |---|---|
 | call_type | The kind of call, named as the protocol names it |
+| priority | The priority the call already carries when it reaches the dispatcher |
 | zone | The area label where the incident is |
 | reported_at | When the call came in |
-| confidence | How sure the model is of the three fields above |
+| confidence | How sure the model is of the fields above |
 
 When confidence is low or a field is missing, the agent asks the dispatcher instead of
-guessing. The second is one recommendation per option offered:
+guessing. Priority is the one field it may never infer: a priority is a clinical judgement,
+made by the call-taker before the resource decision is taken, so the application receives
+it and asks for it when it is missing. The second answer is one recommendation per option
+offered:
 
 | DispatchRecommendation | What it holds |
 |---|---|
@@ -256,15 +260,23 @@ candidates before it answers. One user message, five tool calls, one trace.
 confirm_dispatch is the only tool that changes state. The agent loop stops before running
 it and the interface asks the dispatcher to confirm, so the confirmation comes back through
 the conversation logic and never reaches the tool directly. This is the central safety
-property of the application. Calls
-that fail for a transient reason are retried twice, and everything else returns a result
-the agent can act on. Each tool is documented in docs/TOOLS.md with its parameters, return
-value and failure modes.
+property of the application. Calls that fail for a transient reason are retried twice, and
+everything else returns a result the agent can act on. Each tool is documented in
+docs/TOOLS.md with its parameters, return value and failure modes.
+
+**How the options are ordered.** The protocol gives each priority a target response time.
+Among the eligible units, our code keeps the ones that meet the target for this incident's
+priority, and the others are offered only when none of them does, with that said in the
+answer. Coverage then orders what is left: of the units that arrive in time, the one that
+leaves the city best covered comes first. A high priority therefore narrows the choice to
+speed, and coverage decides only where there is room for it to decide. The ordering is
+computed by our code and is never produced by the model.
 
 ### 5.6 The document the application reads
 
 The application reads an operational protocol: the rules that say which unit type serves
-which call type, and the target response time for each priority. protocol.py splits the
+which call type, and the target response time for each priority, which is what the
+ordering in 5.5 uses. protocol.py splits the
 document into its numbered rules and finds the one that applies to the incident's call
 type. list_available_units calls it, so eligibility is decided by the document rather than
 by our code, and every candidate carries the rule behind it. That rule is quoted in the
@@ -565,7 +577,9 @@ We prefer the first, with the fallback made visible in the result. It is a prefe
 not yet a tested decision.
 
 **2. Which operational protocol document we use, due 19 December.** The application reads
-one, and the choice changes how we may describe the output.
+one, and the choice changes how we may describe the output. Whichever we choose has to give
+both of the things the application needs from it: which unit type serves which call type,
+and a target response time per priority.
 
 - Written by us from the dataset's own call types and labelled as a protocol for an
   academic simulation: fully in our control, with no external authority behind it.
