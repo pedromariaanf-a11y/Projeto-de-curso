@@ -11,7 +11,7 @@ before the defence.
 
 | Milestone | Date | Status |
 |---|---|---|
-| Technical proposal (`SecondsMatter_TechnicalProposal.pdf`) | 6 Dec 2026, 23:59 | Revised 6 Dec: 14 pages. Waiting on a read-through and the submission |
+| Technical proposal (`SecondsMatter_TechnicalProposal.pdf`) | 6 Dec 2026, 23:59 | Revised 6 Dec: 15 pages, checked against the guidelines. Waiting on a read-through and the submission |
 | Final submission (repo + Moodle zip) | 3 Jan 2027, 23:59 | In progress |
 
 ## Done
@@ -28,7 +28,7 @@ before the defence.
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Tests:** 4, passing with `uv run pytest`.
-- **Technical proposal** (revised 6 Dec 2026): `docs/TECHNICAL_PROPOSAL.md` is the source, `docs/images/architecture.svg` the layer-and-request diagram, and `docs/SecondsMatter_TechnicalProposal.pdf` the file to submit (14 pages). The `.docx` is generated from the Markdown and Word exports the PDF, so the source is the only file to edit. The architecture of section 5 is designed, not built. Sections 7 and 8 are compared against the final delivery, so they are a commitment: read them before changing scope.
+- **Technical proposal** (revised 6 Dec 2026): `docs/TECHNICAL_PROPOSAL.md` is the source, `docs/images/architecture.svg` the layer-and-request diagram, and `docs/SecondsMatter_TechnicalProposal.pdf` the file to submit (15 pages). The `.docx` is generated from the Markdown and Word exports the PDF, so the source is the only file to edit. The architecture of section 5 is designed, not built. Sections 7 and 8 are compared against the final delivery, so they are a commitment: read them before changing scope.
 
 ## Required components
 
@@ -50,7 +50,8 @@ before the defence.
 - The source has no fleet rosters, shifts or vehicle GPS, so unit availability and start positions are **inputs we set** at the start of a scenario, labelled as such wherever they are shown.
 - No API key on the deployed app, so the sidebar says the key is not set. Expected until the agent exists.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
-- Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change; section 3 of the technical proposal says so.
+- Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
+- **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request a second member reads** (D17). `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 
 ## Open questions

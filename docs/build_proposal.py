@@ -99,6 +99,16 @@ def fit_columns(table, rows, cols, total_cm=16.2):
             row.cells[j].width = Cm(width)
 
 
+def keep_rows_whole(table):
+    """Stop a row breaking across a page, which splits one cell's text over two pages.
+
+    w:cantSplit has to precede w:tblHeader inside w:trPr, hence the insert at the front.
+    """
+    for row in table.rows:
+        trPr = row._tr.get_or_add_trPr()
+        trPr.insert(0, OxmlElement("w:cantSplit"))
+
+
 def repeat_header(table):
     tr = table.rows[0]._tr
     trPr = tr.get_or_add_trPr()
@@ -263,6 +273,7 @@ while i < len(lines):
             cells = table.add_row().cells
             for j in range(cols):
                 set_cell(cells[j], r[j] if j < len(r) else "")
+        keep_rows_whole(table)
         repeat_header(table)
         fit_columns(table, [header] + body, cols)
         doc.add_paragraph().paragraph_format.space_after = Pt(0)

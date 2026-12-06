@@ -174,12 +174,21 @@ responses are recorded because opening the trace of a wrong answer and seeing wh
 was actually asked is the only way to fix it — and the application processes no personal
 data, so there is nothing sensitive in them. Thirty days covers the project and the defence.
 
+Traces carry an environment, `production` from the deployed application and `development`
+from our machines, so a demonstration is never read together with a debugging session.
+
+Recording is conditional on what reaches the application. The incidents are scenarios we
+type and the interface asks the dispatcher not to enter personal information, so a recorded
+prompt holds nothing about a real person. The day that stops being true, recording goes off
+in `production` and stays on only in `development`.
+
 **Alternatives, and why not.**
 - *A local OpenTelemetry collector with Arize Phoenix* — free and private, but not reachable
   from the deployed application, and the requirement says *including in the deployed app*.
   Kept as the fallback if Langfuse is not working by 14 Dec.
 - *Not recording prompts* — would satisfy the letter of the requirement and remove the ability
-  to debug, which is the point of it.
+  to debug, which is the point of it. It is the right default for an application carrying real
+  people's messages, which is why the condition above is written down rather than assumed.
 
 ### D11 — Failures: transient ones retried twice, everything else returned to the agent
 
@@ -278,19 +287,29 @@ packages out.
 **Trade-off.** `uv` is newer and less widely known, so the README must give the exact commands
 for a fresh clone.
 
-### D17 — Git: small commits straight to `main`, no branches or pull requests
+### D17 — Git: one branch per step, merged into `main` through a pull request
 
-**Decided** before 13 Nov 2026 · working
+**Decided** 6 Dec 2026 · working · §8, §9
 
-**Why.** Four people working on different modules, and only the default branch is graded. A
-branch per step would cost more than it protects. Each module has one owner, and a second
-member reads it before it is considered finished — at the defence anyone can be asked about
-any line, including AI-written ones.
+**Why.** Only the default branch is graded, and how the team organises its work in the
+repository is assessed in its own right. A branch per step keeps `main` runnable and
+deployable at every moment, which matters because every push to it redeploys the
+application (D13). It also gives the review we already require a place to happen: each
+module has one owner, and the second member reads the change on the pull request instead of
+after the fact. At the defence anyone can be asked about any line, including AI-written
+ones, so the reading is not optional.
+
+The cost is that nothing may be left waiting on a branch at a deadline, since work outside
+the default branch is not part of a submission. Merging early and often is part of the
+method, not a detail.
 
 **Alternatives, and why not.**
-- *Feature branches and pull requests* — the professional default, and the right one for a
-  larger team or a longer project; here it adds ceremony to a four-week sprint where nobody is
-  blocking anybody.
+- *Commits straight to `main`* — fewer steps per change, and it works while four people stay
+  on four separate modules. It leaves the review informal and puts every unfinished change
+  on the branch that is both graded and deployed.
+- *A long-lived develop branch merged at the end* — one big merge before a deadline is the
+  riskiest moment to have, and the deployed application would stop tracking what is
+  finished.
 
 ### D18 — Priority is an input; the protocol's target time is a constraint, not a weight
 

@@ -69,9 +69,21 @@ is designed and not yet built: there is no model call, no tool and no trace toda
 
 ## 3. Since the Week 3 proposal
 
-**Feedback.** The feedback on the Week 3 proposal was given to us in person at the end of a
-class and raised no specific change, so there are no feedback points to answer one by one.
-What changed since Week 3 came from our own decisions, and the reasons are below.
+**Feedback.** The feedback on the Week 3 proposal reached us in person at the end of a
+class and raised no change to the idea itself. The two questions that proposal ended with
+are answered here, and both of them shaped the design.
+
+- *Whether the course would cover spatial and map analysis, over parishes, operational zones
+  or grids.* We build no map. The data brings its own area labels and they carry the coverage
+  and arrival estimates, for the reason in the table below and in 7.3.
+- *Whether a system whose decisions affect lives should stay strictly a recommendation, or
+  whether some level of automated action would be acceptable.* It stays strictly a
+  recommendation. One tool writes, the agent loop stops before it, and the dispatcher
+  confirms. The application assesses no clinical priority and issues no dispatch instruction
+  (5.5, 5.9).
+
+Everything else that changed since Week 3 came from our own decisions, and the reasons are
+below.
 
 **What we kept.** The problem and the users. The two operational indicators, estimated
 response time and coverage rate. The division of labour between our own code and the model.
@@ -306,14 +318,22 @@ Streamlit Community Cloud they come from the app's Secrets. No secret is ever co
 
 Every user request produces one trace in Langfuse Cloud EU, from the deployed application
 as well as from our own machines, with a span for each model call and each tool call. Each
-trace carries the conversation id, and each span carries the model, the latency, the token
+trace carries the conversation id and an environment, production for the deployed
+application and development for our own machines, so a demonstration is never read
+together with a debugging session. Each span carries the model, the latency, the token
 counts, the outcome and any error, including the failures the code handles, such as a
 schema validation that was returned to the model and corrected.
 
 We record prompts and responses, because being able to open the trace of a wrong answer
-and see what the model was actually asked is what makes a fix possible. No personal data is
-processed, so there is nothing sensitive in them. Traces are kept for 30 days, which covers
-the project and its defence.
+and see what the model was actually asked is what makes a fix possible. That choice rests
+on what reaches the application: the incidents are scenarios we type, no personal data is
+processed, and the interface asks the dispatcher not to enter any, so a recorded prompt
+holds nothing about a real person. If the application ever received text written by or
+about real people, recording would be turned off in production and kept only in
+development, where the content is our own. Traces are kept for 30 days, which covers
+the project and its defence. When a failure makes us change a prompt, a schema or a tool
+description, the trace id and the change are recorded together in
+docs/DEVELOPMENT_STATUS.md, so the failure and what it caused can be shown side by side.
 
 ### 5.9 External services, personal data, and the AI disclosure
 
@@ -335,6 +355,9 @@ not assess clinical priority. Both notices are already in the deployed applicati
 ---
 
 ## 6. Technical choices
+
+Every choice below is inside the set the course teaches, so none of them needed prior
+agreement. What follows is why each one serves this project, and what it costs.
 
 ### 6.1 Provider and model
 
@@ -405,8 +428,8 @@ in docs/DATA.md, not of the method.
 
 ### 6.6 Environment and packaging
 
-We use Python 3.12 with uv and a committed lockfile, so our four machines and the
-deployment install exactly the same versions. The Jupyter stack sits in its own dependency
+We use Python 3.12 with uv and a committed lockfile, which pins every dependency to an
+exact version, so our four machines and the deployment install exactly the same ones. The Jupyter stack sits in its own dependency
 group, so the deployment does not install packages it never uses. Trade-off: uv is newer
 and less widely known than pip, so the README has to give the exact commands for a fresh
 clone.
@@ -489,8 +512,9 @@ will say so in the final submission.
 ## 8. Plan to 3 January
 
 Everything substantive lands by 31 December, and 1 to 3 January is margin and submission
-only. Each step leaves the application runnable, and each one is committed to the default
-branch as it is finished.
+only. Each step is built on a branch of its own and merged into the default branch once it
+works and a second member has read it, so the default branch is runnable at every point in
+this plan.
 
 | Dates | What it delivers |
 |---|---|
@@ -500,7 +524,7 @@ branch as it is finished.
 | 19-22 Dec | protocol.py: the document split into numbered rules, eligibility decided by the document inside list_available_units, and the rule quoted in each recommendation. Due on 19 Dec: which document we use, and the ceiling of 5.5 (10.3). |
 | 23-27 Dec | The interface: the conversation, the ranked options, the confirmation dialog, error handling, and the measured, estimated and assumed labels. The 12-case evaluation set and its scoring script. |
 | 28-31 Dec | The README written from a fresh clone and verified by a member who has not set the project up before; docs/ARCHITECTURE.md; the clean-clone test; a full rehearsal of the pitch and the live demo. |
-| 1-3 Jan | Margin for what slipped, the Moodle zip, and the submission. No new features. |
+| 1-3 Jan | Margin for what slipped, then the submission: every branch merged into the default branch, mb-cardoso confirmed as a collaborator on the repository, the public URL in the README, and the same code on Moodle as SecondsMatter_FinalProject.zip. No new features. |
 
 How we plan: one small step at a time, reviewed before the next one starts.
 docs/DEVELOPMENT_STATUS.md is our shared log of what is done, what is open and what is
@@ -521,11 +545,13 @@ relocation are no longer in it, and the fleet and coverage work took their place
 | Lucas Casimiro | Integration and coordination: agent.py, llm.py, tools.py, tracing.py, deployment and secrets | Team representative: submits on Moodle, keeps docs/DEVELOPMENT_STATUS.md current |
 | Pedro Neto Ferreira | The interface and the behaviour of the conversation: streamlit_app.py, prompts.py, protocol.py and the document reading | The README, docs/ARCHITECTURE.md, docs/TOOLS.md |
 
-How we organise the work: small commits straight to the default branch, since we work on
-different modules. Each module has one owner, and no step is finished until a second member
-has read it, because at the defence any of us can be asked about any part of the code,
-including the parts written with AI assistance. docs/DEVELOPMENT_STATUS.md carries the
-state of play between sessions.
+How we organise the work: one branch per step, named after what it delivers, opened from
+the default branch and merged back through a pull request. Each module has one owner, and
+the pull request is where a second member reads the change before it goes in, because at
+the defence any of us can be asked about any part of the code, including the parts written
+with AI assistance. The default branch therefore stays runnable and deployable, and it is
+also what counts for a deadline: nothing is left waiting on a branch of its own.
+docs/DEVELOPMENT_STATUS.md carries the state of play between sessions.
 
 ---
 
@@ -595,19 +621,6 @@ and a target response time per priority.
 Whichever we choose, the document is labelled as used for an academic simulation, and the
 application quotes it rather than paraphrasing it.
 
-**4. How much later an alternative may arrive, due 19 December.** The ceiling of 5.5, and
-the one number in the application that no published source gives us.
-
-- Measure it: run the 2025 incidents at one, two and three minutes and keep the smallest
-  ceiling that still produces an alternative often enough for the feature to exist. It needs
-  the arrival estimate and the coverage figures, so it cannot be measured before them.
-- Take it from a published standard. None that we know of states this trade-off, which is
-  the gap section 4 says the project fills.
-- Drop it and offer only the fastest unit. Safe, and the application stops doing the one
-  thing it is for.
-
-We prefer the first, because it is a measurement rather than a preference.
-
 **3. Which summary tables we commit to Git, due 14 December.** The data folder is excluded
 from Git, so the deployed application currently has nothing to read.
 
@@ -620,3 +633,16 @@ from Git, so the deployed application currently has nothing to read.
   then shows numbers that are not derived from real data.
 
 We prefer the first, with the exception written down where the rule is.
+
+**4. How much later an alternative may arrive, due 19 December.** The ceiling of 5.5, and
+the one number in the application that no published source gives us.
+
+- Measure it: run the 2025 incidents at one, two and three minutes and keep the smallest
+  ceiling that still produces an alternative often enough for the feature to exist. It needs
+  the arrival estimate and the coverage figures, so it cannot be measured before them.
+- Take it from a published standard. None that we know of states this trade-off, which is
+  the gap section 4 says the project fills.
+- Drop it and offer only the fastest unit. Safe, and the application stops doing the one
+  thing it is for.
+
+We prefer the first, because it is a measurement rather than a preference.
