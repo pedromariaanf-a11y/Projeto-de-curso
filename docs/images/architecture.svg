@@ -114,7 +114,7 @@
   <!-- langfuse -->
   <rect class="ext" x="750" y="590" width="230" height="72"/>
   <text class="t" x="762" y="613">Langfuse Cloud EU</text>
-  <text class="d" x="762" y="634">prompts and responses recorded</text>
+  <text class="d" x="762" y="634">message text off in prod, on in dev</text>
   <text class="d" x="762" y="652">traces kept for 30 days</text>
 
   <!-- flow arrows -->
