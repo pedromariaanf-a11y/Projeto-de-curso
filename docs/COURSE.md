@@ -6,6 +6,8 @@ file and over `CLAUDE.md`:
 - `Project_Guidelines.pdf`
 - `Technical_Proposal_Guidelines.pdf`
 - `Proposal_Week_03.pdf`
+- `Capstone_Handbook.pdf` and the weekly class decks (`Week2`–`Week11`): what is taught and
+  the checks to run before trusting the application and its deployment
 - `SecondsMatter_Proposal.pdf` — the team's own starting concept, not a commitment
 - `README_TEMPLATE.md` — referenced by the guidelines, not yet in the repo
 

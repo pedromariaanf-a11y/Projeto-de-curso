@@ -73,11 +73,11 @@ is designed and not yet built: there is no model call, no tool and no trace toda
 class and raised no change to the idea itself. The two questions that proposal ended with
 are answered here, and both of them shaped the design.
 
-- *Whether the course would cover spatial and map analysis, over parishes, operational zones
-  or grids.* We build no map. The data brings its own area labels and they carry the coverage
+- **Whether the course would cover spatial and map analysis, over parishes, operational
+  zones or grids.** We build no map. The data brings its own area labels and they carry the coverage
   and arrival estimates, for the reason in the table below and in 7.3.
-- *Whether a system whose decisions affect lives should stay strictly a recommendation, or
-  whether some level of automated action would be acceptable.* It stays strictly a
+- **Whether a system whose decisions affect lives should stay strictly a recommendation,
+  or whether some level of automated action would be acceptable.** It stays strictly a
   recommendation. One tool writes, the agent loop stops before it, and the dispatcher
   confirms. The application assesses no clinical priority and issues no dispatch instruction
   (5.5, 5.9).
@@ -294,7 +294,8 @@ The application reads an operational protocol: the rules that say which unit typ
 which call type, and the target response time for each priority, which is what the
 ordering in 5.5 uses. protocol.py splits the
 document into its numbered rules and finds the one that applies to the incident's call
-type. list_available_units calls it, so eligibility is decided by the document rather than
+type. It is read once into those rules and checked before the agent sees them, never sent
+into the conversation, so it costs nothing per message. list_available_units calls it, so eligibility is decided by the document rather than
 by our code, and every candidate carries the rule behind it. That rule is quoted in the
 recommendation, so the dispatcher sees why a unit is eligible and not only that it is the
 fastest.
@@ -324,14 +325,11 @@ together with a debugging session. Each span carries the model, the latency, the
 counts, the outcome and any error, including the failures the code handles, such as a
 schema validation that was returned to the model and corrected.
 
-We record prompts and responses, because being able to open the trace of a wrong answer
-and see what the model was actually asked is what makes a fix possible. That choice rests
-on what reaches the application: the incidents are scenarios we type, no personal data is
-processed, and the interface asks the dispatcher not to enter any, so a recorded prompt
-holds nothing about a real person. If the application ever received text written by or
-about real people, recording would be turned off in production and kept only in
-development, where the content is our own. Traces are kept for 30 days, which covers
-the project and its defence. When a failure makes us change a prompt, a schema or a tool
+Whether a trace carries the text of a message is a setting, TRACE_CONTENT, off in
+production and on in development. The deployed application records everything above except
+the words; on our own machines the prompt and the answer can be read, which is what makes a
+wrong answer fixable. Traces are kept for 30 days, which covers the project and
+its defence. When a failure makes us change a prompt, a schema or a tool
 description, the trace id and the change are recorded together in
 docs/DEVELOPMENT_STATUS.md, so the failure and what it caused can be shown side by side.
 
@@ -397,7 +395,8 @@ We keep the history in local Parquet files and the scenario in memory. The histo
 extract is built offline and is never read at request time from an external service. The
 fleet state lives in the conversation's session and is lost when the page is reloaded,
 which is correct for a prototype whose sessions are demonstrations: nothing in our scope
-needs to survive a restart.
+needs to survive a restart. The application writes no records of its own, so there is nothing a
+restart could lose and no hosted database to run.
 
 One consequence has to be handled. The data folder is not in Git, so the deployed
 application has no numbers to read. A small set of summary tables has to be committed, and
@@ -474,7 +473,8 @@ Known issues, all documented in docs/DATA.md:
 ### 7.2 What will be done by 3 January, in priority order
 
 1. A vertical slice: one model call through llm.py, one real tool, and one trace of the
-   whole request visible in Langfuse from the deployed application.
+   whole request visible in Langfuse from the deployed application, with the agent loop
+   also tested against a scripted model so the whole suite keeps running with no key.
 2. The fleet and the arrival estimate (simulation.py, eta.py), built from the measured 2025
    fleet, with tests.
 3. The coverage indicators (coverage.py): coverage rate at a 10-minute threshold and
@@ -545,8 +545,9 @@ relocation are no longer in it, and the fleet and coverage work took their place
 | Lucas Casimiro | Integration and coordination: agent.py, llm.py, tools.py, tracing.py, deployment and secrets | Team representative: submits on Moodle, keeps docs/DEVELOPMENT_STATUS.md current |
 | Pedro Neto Ferreira | The interface and the behaviour of the conversation: streamlit_app.py, prompts.py, protocol.py and the document reading | The README, docs/ARCHITECTURE.md, docs/TOOLS.md |
 
-How we organise the work: one branch per step, named after what it delivers, opened from
-the default branch and merged back through a pull request. Each module has one owner, and
+How we organise the work: one task, one issue, one branch, one pull request. Each step is
+written down as an issue, built on a branch opened from the default branch, and merged back
+through a pull request that closes it. Each module has one owner, and
 the pull request is where a second member reads the change before it goes in, because at
 the defence any of us can be asked about any part of the code, including the parts written
 with AI assistance. The default branch therefore stays runnable and deployable, and it is
@@ -587,7 +588,7 @@ docs/DEVELOPMENT_STATUS.md carries the state of play between sessions.
 | API cost and rate limits | A demonstration is a handful of requests, and the evaluation set runs on demand, never in a pipeline. Transient failures are retried twice and then surfaced. |
 | January exams | Everything substantive lands by 31 December, and 1 to 3 January is margin. |
 | A member becomes unavailable | One owner per module, but docs/TOOLS.md, docs/ARCHITECTURE.md and docs/DEVELOPMENT_STATUS.md are kept current so another member can pick a module up, and every module is read by a second person. |
-| The deployment behaves differently from a laptop | The key lives only in Streamlit Secrets, the lockfile makes the installed versions identical, and the clean-clone test on 28-31 December is run by someone who has never set the project up. |
+| The deployment behaves differently from a laptop | The key lives only in Streamlit Secrets, the lockfile makes the installed versions identical, and the clean-clone test on 28-31 December is run by someone who has never set the project up. A deployed application with no traffic goes to sleep, so it is opened and woken before the defence starts, not during it. |
 | The prototype is mistaken for a real system | The notices are already in the interface, every figure is labelled measured, estimated or assumed, and nothing is dispatched without a human confirmation. |
 
 ### 10.3 Decisions still open, with their options
@@ -632,7 +633,9 @@ from Git, so the deployed application currently has nothing to read.
 - Commit a tiny synthetic fixture only: the smallest repository, but the demonstration
   then shows numbers that are not derived from real data.
 
-We prefer the first, with the exception written down where the rule is.
+We prefer the first, which is the remedy for this exact trap: a file the application only
+reads is committed, outside the data folder, with the exception written down where the rule
+is.
 
 **4. How much later an alternative may arrive, due 19 December.** The ceiling of 5.5, and
 the one number in the application that no published source gives us.

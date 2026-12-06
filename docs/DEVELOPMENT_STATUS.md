@@ -51,6 +51,7 @@ before the defence.
 - No API key on the deployed app, so the sidebar says the key is not set. Expected until the agent exists.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
+- **Tracing settings, from the handbook and Week 10:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
 - **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request a second member reads** (D17). `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 

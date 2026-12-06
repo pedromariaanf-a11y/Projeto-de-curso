@@ -164,23 +164,21 @@ justifies it. The rule is quoted in the recommendation.
 - *A separate `lookup_protocol_rule` tool* — a sixth tool the model might not call, which
   would make the citation optional. Folding it into `list_available_units` makes it certain.
 
-### D10 — Tracing: Langfuse Cloud EU, prompts and responses recorded, kept 30 days
+### D10 — Tracing: Langfuse Cloud EU, content off in production, kept 30 days
 
 **Decided** 4 Dec 2026 · not yet tried · §5.8, §6.4
 
 **Why.** Hosted, so the deployed application can send traces with no collector to run; an EU
-region, for a project written under GDPR; a free tier that fits a student project. Prompts and
-responses are recorded because opening the trace of a wrong answer and seeing what the model
-was actually asked is the only way to fix it — and the application processes no personal
-data, so there is nothing sensitive in them. Thirty days covers the project and the defence.
+region, for a project written under GDPR; a free tier that fits a student project. Thirty
+days covers the project and the defence.
 
-Traces carry an environment, `production` from the deployed application and `development`
-from our machines, so a demonstration is never read together with a debugging session.
-
-Recording is conditional on what reaches the application. The incidents are scenarios we
-type and the interface asks the dispatcher not to enter personal information, so a recorded
-prompt holds nothing about a real person. The day that stops being true, recording goes off
-in `production` and stays on only in `development`.
+Two settings decide what a trace holds. `LANGFUSE_TRACING_ENVIRONMENT` is `production` on
+the deployed application and `development` on our machines, so a demonstration is never read
+together with a debugging session. `TRACE_CONTENT` is `false` in production and `true`
+locally: the deployed application records the steps, the tool calls, the tokens, the timings
+and the outcome, but not the words, while locally the prompt and the answer can be read,
+which is the only way to fix a wrong answer. Debugging therefore happens where the content
+is ours, and nothing is lost, because a failure seen in the deployment is reproduced locally.
 
 **Alternatives, and why not.**
 - *A local OpenTelemetry collector with Arize Phoenix* — free and private, but not reachable

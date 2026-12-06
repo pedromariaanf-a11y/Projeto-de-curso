@@ -99,6 +99,41 @@ def fit_columns(table, rows, cols, total_cm=16.2):
             row.cells[j].width = Cm(width)
 
 
+def set_keep_next(p):
+    """Tie a paragraph to whatever follows it. w:keepNext goes right after w:pStyle."""
+    pPr = p.find(qn("w:pPr"))
+    if pPr is None:
+        pPr = OxmlElement("w:pPr")
+        p.insert(0, pPr)
+    if pPr.find(qn("w:keepNext")) is not None:
+        return
+    keep = OxmlElement("w:keepNext")
+    style = pPr.find(qn("w:pStyle"))
+    if style is None:
+        pPr.insert(0, keep)
+    else:
+        style.addnext(keep)
+
+
+def glue_tables(doc):
+    """Never leave a table's lead-in line, or its header row, alone at the foot of a page.
+
+    Headings already carry keep-with-next from their style, but a bold lead-in such as
+    "What we changed, and why." is an ordinary paragraph and was being stranded.
+    """
+    for tbl in doc.element.body.findall(qn("w:tbl")):
+        prev = tbl.getprevious()
+        while prev is not None and prev.tag == qn("w:p"):
+            set_keep_next(prev)
+            if "".join(prev.itertext()).strip():   # stop at the first real line of text
+                break
+            prev = prev.getprevious()              # skip the blank spacer paragraphs
+        rows = tbl.findall(qn("w:tr"))
+        if rows:
+            for p in rows[0].iter(qn("w:p")):      # the header stays with the first row
+                set_keep_next(p)
+
+
 def keep_rows_whole(table):
     """Stop a row breaking across a page, which splits one cell's text over two pages.
 
@@ -142,7 +177,7 @@ section.right_margin = Cm(2.4)
 normal = doc.styles["Normal"]
 normal.font.name = "Calibri"
 normal.font.size = Pt(11)
-normal.paragraph_format.space_after = Pt(8)
+normal.paragraph_format.space_after = Pt(7)
 normal.paragraph_format.line_spacing = 1.08
 
 for name, size, before, after in (
@@ -304,5 +339,6 @@ while i < len(lines):
     i += 1
 
 flush_paragraph()
+glue_tables(doc)
 doc.save(OUT)
 print("saved", OUT)
