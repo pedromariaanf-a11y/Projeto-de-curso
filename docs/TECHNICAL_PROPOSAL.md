@@ -166,8 +166,9 @@ calculations run in the tests without Streamlit and without an API key.
 ![Layers and the path of one request](images/architecture.svg)
 
 **Figure 1. The layers of SecondsMatter and the path of one request. The numbers are the
-steps listed below. Dashed borders mark the parts that serve every layer, and grey boxes
-are outside the application.**
+steps listed below. Dashed borders mark the parts that serve every layer, grey boxes are
+the services and files outside the application, and the dotted line is where the trace is
+opened.**
 
 1. The dispatcher writes what is happening, in plain language: "fall with loss of
    consciousness in Mission, now".
@@ -183,10 +184,12 @@ are outside the application.**
 7. The result goes back to the model, and steps 3 to 7 repeat: typically
    extract_incident, then list_available_units, then estimate_eta and coverage_impact for
    each candidate.
-8. The model answers with two or three ranked options, each one a DispatchRecommendation.
-9. The interface shows the options. Nothing has changed in the fleet state yet.
-10. The dispatcher picks one and confirms. Only then does confirm_dispatch run: the unit is
-    marked busy, the coverage figures are recomputed, and the trace is closed.
+8. The conversation logic passes the two or three ranked options to the interface, each
+   one a DispatchRecommendation.
+9. The interface shows them to the dispatcher. Nothing has changed in the fleet state yet.
+10. The dispatcher picks one and confirms. The interface tells the conversation logic, and
+    only then does confirm_dispatch run: the unit is marked busy, the coverage figures are
+    recomputed, and the trace is closed.
 
 Steps 3 to 7 are several model calls inside what the dispatcher experiences as one answer.
 That is the chaining the required components ask for, and the trace shows it.
@@ -250,8 +253,10 @@ candidates before it answers. One user message, five tool calls, one trace.
 | coverage_impact | Coverage rate and expected response time, before and after sending a unit | No | No | Returns an error result, and the option is still shown without the impact |
 | confirm_dispatch | Marks the unit busy and recomputes coverage | Yes | Yes | Refuses and explains if the unit is already busy |
 
-confirm_dispatch is the only tool that changes state, and the interface asks the dispatcher
-to confirm before it runs. This is the central safety property of the application. Calls
+confirm_dispatch is the only tool that changes state. The agent loop stops before running
+it and the interface asks the dispatcher to confirm, so the confirmation comes back through
+the conversation logic and never reaches the tool directly. This is the central safety
+property of the application. Calls
 that fail for a transient reason are retried twice, and everything else returns a result
 the agent can act on. Each tool is documented in docs/TOOLS.md with its parameters, return
 value and failure modes.
