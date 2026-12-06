@@ -264,13 +264,17 @@ property of the application. Calls that fail for a transient reason are retried 
 everything else returns a result the agent can act on. Each tool is documented in
 docs/TOOLS.md with its parameters, return value and failure modes.
 
-**How the options are ordered.** The protocol gives each priority a target response time.
-Among the eligible units, our code keeps the ones that meet the target for this incident's
-priority, and the others are offered only when none of them does, with that said in the
-answer. Coverage then orders what is left: of the units that arrive in time, the one that
-leaves the city best covered comes first. A high priority therefore narrows the choice to
-speed, and coverage decides only where there is room for it to decide. The ordering is
-computed by our code and is never produced by the model.
+**How the options are ordered.** The fastest eligible unit is always offered. A slower one
+is offered only when the minutes it costs this incident are outweighed by the minutes it
+saves the next one: the cost is the extra time to arrive and the saving is the change in the
+expected response time for the area, so both sides are in minutes and nothing has to be
+weighted against anything of a different kind. Urgency then sets a ceiling on that exchange,
+taken from the protocol: an alternative may arrive only so much later, and when even the
+fastest unit misses the protocol's target time for that priority, no alternative is offered
+at all, because the trade only makes sense while the service is still inside its own target.
+The ordering is computed by our code and never by the model, and the answer shows both
+numbers, so the dispatcher sees what a recommendation costs and what it buys. How large the
+ceiling is, is open decision 4 in section 10.3: it is measured, not chosen by hand.
 
 ### 5.6 The document the application reads
 
@@ -493,7 +497,7 @@ branch as it is finished.
 | 7-10 Dec | The vertical slice. llm.py with one model call; prompts.py and schemas.py with the system prompt and the incident draft; one tool (list_available_units) over a stub fleet; tracing.py; the API key in Streamlit Secrets; one complete trace of one request visible in Langfuse from the deployed application. Also due on 10 Dec: the arrival-estimate decision (10.3). |
 | 11-14 Dec | simulation.py and eta.py with tests: the fleet built from fleet_2025.parquet, availability and start positions, zone labels, the arrival estimate, and the state changes a dispatch causes. Also due on 14 Dec: which summary tables we commit (10.3). |
 | 15-18 Dec | coverage.py with tests: coverage rate at a 10-minute threshold and expected response time, before and after. The five tools complete, with strict schemas and documented failure behaviour, and docs/TOOLS.md. |
-| 19-22 Dec | protocol.py: the document split into numbered rules, eligibility decided by the document inside list_available_units, and the rule quoted in each recommendation. Due on 19 Dec: which document we use (10.3). |
+| 19-22 Dec | protocol.py: the document split into numbered rules, eligibility decided by the document inside list_available_units, and the rule quoted in each recommendation. Due on 19 Dec: which document we use, and the ceiling of 5.5 (10.3). |
 | 23-27 Dec | The interface: the conversation, the ranked options, the confirmation dialog, error handling, and the measured, estimated and assumed labels. The 12-case evaluation set and its scoring script. |
 | 28-31 Dec | The README written from a fresh clone and verified by a member who has not set the project up before; docs/ARCHITECTURE.md; the clean-clone test; a full rehearsal of the pitch and the live demo. |
 | 1-3 Jan | Margin for what slipped, the Moodle zip, and the submission. No new features. |
@@ -590,6 +594,19 @@ and a target response time per priority.
 
 Whichever we choose, the document is labelled as used for an academic simulation, and the
 application quotes it rather than paraphrasing it.
+
+**4. How much later an alternative may arrive, due 19 December.** The ceiling of 5.5, and
+the one number in the application that no published source gives us.
+
+- Measure it: run the 2025 incidents at one, two and three minutes and keep the smallest
+  ceiling that still produces an alternative often enough for the feature to exist. It needs
+  the arrival estimate and the coverage figures, so it cannot be measured before them.
+- Take it from a published standard. None that we know of states this trade-off, which is
+  the gap section 4 says the project fills.
+- Drop it and offer only the fastest unit. Safe, and the application stops doing the one
+  thing it is for.
+
+We prefer the first, because it is a measurement rather than a preference.
 
 **3. Which summary tables we commit to Git, due 14 December.** The data folder is excluded
 from Git, so the deployed application currently has nothing to read.

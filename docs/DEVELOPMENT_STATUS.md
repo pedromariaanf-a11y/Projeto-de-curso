@@ -61,7 +61,7 @@ layers, frontend, evaluation set. Each is now an entry in `docs/DECISIONS.md` wi
 alternatives it beat, which is also the answer to "why not X?" at the defence. **A
 decision there is made, not tried**: it moves to "Done" here once it works in the code.
 
-Three are genuinely still open. They have deadlines because an open decision stops being
+Four are genuinely still open. They have deadlines because an open decision stops being
 harmless on the day the work needs it. Options and trade-offs are in `docs/DECISIONS.md`
 (O1–O3) and in section 10.3 of the proposal.
 
@@ -70,6 +70,7 @@ harmless on the day the work needs it. Options and trade-offs are in `docs/DECIS
 | O1 How the ETA is estimated | 10 Dec 2026 | The fleet simulation (11–14 Dec) |
 | O3 Which summary tables are committed to Git | 14 Dec 2026 | Numbers on the deployed app |
 | O2 Where the operational protocol document comes from | 19 Dec 2026 | The documents component (19–22 Dec) |
+| O4 How much later an alternative may arrive (the ceiling of D19) | 19 Dec 2026 | What the protocol document has to say |
 
 ## Next step
 

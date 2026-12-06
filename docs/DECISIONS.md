@@ -292,8 +292,6 @@ any line, including AI-written ones.
   larger team or a longer project; here it adds ceremony to a four-week sprint where nobody is
   blocking anybody.
 
----
-
 ### D18 — Priority is an input; the protocol's target time is a constraint, not a weight
 
 **Decided** 6 Dec 2026 · not yet built · §5.3, §5.5
@@ -320,6 +318,55 @@ with urgency without anyone having assessed urgency.
 
 **What would change it.** A protocol document with no target times (O2), which would force
 the targets to be ours and therefore an assumption to label as one.
+
+### D19 — The trade-off is minutes against minutes, with a ceiling urgency sets
+
+**Decided** 6 Dec 2026 · method only, the ceiling is open (O4) · §5.5, §10.3
+
+**Why.** Ranking a faster unit against a better-covered one needs the two sides to be
+comparable, and *minutes against percentage points* is not comparable: any exchange rate
+between them is invented, which is what sank the weighted score in D18. Our second indicator
+already removes the problem. The cost of a slower unit is the extra time this incident waits;
+the benefit is the change in the **expected response time** for the area, which is also
+minutes. So the comparison needs no weighting at all.
+
+What stays uncomfortable is that the two minutes are not the same kind of thing: the cost is
+certain and belongs to a patient who exists, the benefit is an expectation spread over calls
+that have not happened. That asymmetry is not something arithmetic can fix, and it is exactly
+what the ceiling is for. Above the ceiling no expected saving, however large, buys another
+minute. Both numbers are shown to the dispatcher, who confirms.
+
+The protocol's target time decides **whether trading is allowed at all**, instead of filtering
+the options: when even the fastest eligible unit misses the target for that priority, no
+alternative is offered. If the service is already failing this patient, it does not make it
+worse for a hypothetical one. This also makes the rule behave correctly across the city: in
+2025 the median priority-3 response ranges from 5.0 min in Nob Hill to 9.5 min in Visitacion
+Valley, so any single city-wide deadline is either met by everyone or by nobody depending on
+where the call is.
+
+**What it adds to the project.**
+- It answers a question the design had left unanswered: what orders the two or three options.
+  §2 and §4 say the model never ranks units, so the rule had to be ours and written down.
+- It gives the protocol document a second real job besides eligibility, which strengthens the
+  documents component: the ceiling and the target time are read from it and quoted.
+- It makes the recommendation legible. "1.4 minutes later, 2.1 minutes better for the next
+  call" is a sentence a dispatcher can act on, and it is the project's whole claim in one line.
+- It gives the evaluation set something measurable to report (O4).
+
+**Alternatives, and why not.**
+- *An absolute target per priority as a filter* — a city-wide deadline applied to a local
+  decision. It excludes everyone in the slow zones and nobody in the fast ones, so it only
+  bites in the middle. Published response-time standards are fleet-wide annual goals, not
+  per-decision gates, so using one that way changes what the number means.
+- *A weighted score* — D18.
+- *No rule: offer the fastest units and show coverage as information* — the most conservative
+  option and genuinely defensible, and it costs the application the one thing it is for, which
+  is proposing the slower unit when the arithmetic supports it.
+
+**What would change it.** A published source that does state this trade-off. We have not
+found one, and its absence is the gap §4 claims the project fills.
+
+---
 
 ## Still open
 
@@ -359,3 +406,21 @@ rather than paraphrased.
   on an external request (D14).
 - *A tiny synthetic fixture only* — smallest repository, but the deployed demonstration would
   then show numbers not derived from real data.
+
+### O4 — How much later an alternative may arrive · due 19 Dec 2026
+
+The ceiling of D19, and the one number in the application that no published source gives us.
+Blocked by O1 and by the coverage figures, so it cannot be answered before the week of 15-18
+Dec.
+
+- *Measure it*: run the 2025 incidents with a ceiling of one, two and three minutes and keep
+  the smallest one that still produces an alternative often enough for the feature to exist.
+  Too tight and the application always recommends the nearest unit; too loose and the ceiling
+  stops limiting anything. **Current preference**, because it is a measurement and not a
+  preference.
+- *Take it from a published standard* — none we know of states this trade-off.
+- *Drop it and offer only the fastest unit* — safe, and the application stops doing the one
+  thing it is for.
+
+Whatever the number, it is stated in the protocol document with its derivation, shown to the
+dispatcher in minutes, and nothing is dispatched without a confirmation.
