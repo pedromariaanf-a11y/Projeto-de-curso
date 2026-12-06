@@ -36,7 +36,7 @@
   <text class="m" x="372" y="193">agent.py</text>
   <text class="d" x="219" y="214">the agent loop: builds the request, runs the tools the model asks for, appends the</text>
   <text class="d" x="219" y="232">results, repeats until the model answers</text>
-  <text class="d" x="219" y="255">holds the simulated fleet state for this conversation</text>
+  <text class="d" x="219" y="255">holds the fleet state for this conversation</text>
 
   <!-- tools -->
   <rect class="box" x="205" y="300" width="515" height="116"/>
@@ -67,7 +67,7 @@
   <text class="c" x="558" y="505" text-anchor="middle">protocol.py</text>
   <rect class="chip" x="613" y="486" width="76" height="28" rx="5"/>
   <text class="c" x="651" y="505" text-anchor="middle">data.py</text>
-  <text class="d" x="219" y="538">pure Python: no model, no interface — every number the dispatcher sees is computed here</text>
+  <text class="d" x="219" y="538">pure Python: no model, no interface, every number the dispatcher sees is computed here</text>
 
   <!-- observability -->
   <rect class="cross" x="205" y="590" width="515" height="72"/>
@@ -100,7 +100,7 @@
   <text class="m" x="762" y="300">claude-haiku-5-5</text>
   <text class="d" x="762" y="318">answers code acts on are schema-bound</text>
 
-  <text class="d" x="750" y="398" font-style="italic">Steps 3–7 repeat inside one turn.</text>
+  <text class="d" x="750" y="398" font-style="italic">Steps 3 to 7 repeat inside one turn.</text>
 
   <!-- local data -->
   <rect class="ext" x="750" y="448" width="230" height="112"/>

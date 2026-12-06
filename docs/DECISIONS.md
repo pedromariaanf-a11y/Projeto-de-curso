@@ -38,12 +38,12 @@ replace part of the simulated layer, not the method.
 
 **Decided** 4 Dec 2026 · §3, §7.2, §7.3
 
-**Why.** One month, four students, and none of the AI side built. Dispatch plus coverage is
-enough to exercise all six required components end to end; adding more puts them at risk.
+**Why.** Dispatch plus coverage is enough to exercise all six required components end to
+end, and adding more puts them at risk.
 
 **Alternatives, and why not.**
 - *Demand forecasting by area and time* (Week 3 proposal) — a model and an error evaluation
-  of its own. It does not make the dispatch recommendation better within a month.
+  of its own. It does not make the dispatch recommendation better.
 - *Relocation optimisation* (Week 3 proposal) — needs forecast demand to be worth anything,
   and an optimisation model on top of it. One step further away than forecasting.
 
@@ -88,16 +88,16 @@ before it runs, and the model never assesses clinical priority.
 
 **Why.** The provider gives strict tool schemas, so an answer the code acts on is validated
 by the provider instead of parsed out of prose. The model inside that provider was chosen
-on cost: `claude-haiku-5-5` is the smallest of the current generation ($0.10 / $0.50 per
-million input / output tokens, against $4 / $20 for the largest), which keeps a development
-cycle of several hundred test conversations near one euro.
+on cost: `claude-haiku-5-5` is the cheapest of the current generation, which keeps a
+development cycle of several hundred test conversations at a cost we can absorb without a
+budget.
 
 **Alternatives, and why not.**
-- *A larger Claude model* — chooses among tools more reliably, and costs roughly forty times
-  as much per token. Reversible in one line (`LLM_MODEL` in `config.py`), so it is the
-  decision we can afford to get wrong.
+- *A larger Claude model* — chooses among tools more reliably, and costs many times more
+  per token. Reversible in one line (`LLM_MODEL` in `config.py`), so it is the decision we
+  can afford to get wrong.
 - *A local open-weights model* — no API cost and no key, but tool-calling reliability and
-  the hardware the team has make it the larger risk, not the smaller one.
+  the hardware we have make it the larger risk, not the smaller one.
 
 **What would change it.** The evaluation set (D15). If the small model picks the wrong tools
 in the 12 cases, the model changes — that is what the eval is for. Course-provided API keys
@@ -169,7 +169,7 @@ justifies it. The rule is quoted in the recommendation.
 **Decided** 4 Dec 2026 · not yet tried · §5.8, §6.4
 
 **Why.** Hosted, so the deployed application can send traces with no collector to run; an EU
-region, for a project written under GDPR; a free tier that fits four students. Prompts and
+region, for a project written under GDPR; a free tier that fits a student project. Prompts and
 responses are recorded because opening the trace of a wrong answer and seeing what the model
 was actually asked is the only way to fix it — and the application processes no personal
 data, so there is nothing sensitive in them. Thirty days covers the project and the defence.
@@ -217,13 +217,11 @@ never trapped in the UI.
 
 **Decided** before 13 Nov 2026, re-examined 4 Dec 2026 · working · §6.2
 
-**Why.** A public URL at no cost, redeployed on every push, with a place to hold the API key,
-and the team already has it running. Four Python-only students have one month and no AI
-component built yet; December spent on plumbing is December not spent on the six required
-components.
+**Why.** A public URL at no cost, redeployed on every push, with a place to hold the API
+key, and it is what we already had running. Time spent on plumbing is time not spent on the
+six required components.
 
-**Alternatives, and why not.** In the class of 13 Nov 2026 it was said that another frontend
-and another deployment route are valued. We re-examined and kept Streamlit anyway:
+**Alternatives, and why not.** We re-examined the frontend and kept Streamlit anyway:
 - *FastAPI backend + Streamlit as a thin HTTP client* — all Python, lowest risk of the
   alternatives, still a second process and a protocol to design and debug.
 - *FastAPI + Dash or NiceGUI* — the same cost plus a framework nobody on the team knows.
@@ -241,12 +239,11 @@ rule (D12) means the split would not be a rewrite.
 **Decided** 4 Dec 2026 · partly working · §6.3
 
 **Why.** The historical extract is built offline and never fetched at request time, so a
-demonstration cannot fail because an external dataset is unreachable. The simulated fleet
-state belongs to the conversation and is meant to disappear with it.
+demonstration cannot fail because an external dataset is unreachable. The fleet state
+belongs to the conversation and is meant to disappear with it, and nothing in scope needs
+to survive a restart.
 
 **Alternatives, and why not.**
-- *SQLite* — nothing in scope needs to survive a restart; a schema would be weight without a
-  use.
 - *Calling DataSF at request time* — a live external dependency in the middle of a demo.
 
 **Open consequence.** `data/` is not in Git, so the deployed application has nothing to read.
