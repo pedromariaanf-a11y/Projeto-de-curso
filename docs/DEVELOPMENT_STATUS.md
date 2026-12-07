@@ -1,18 +1,16 @@
 # Development Status
 
-_Last updated: 2026-12-06. Update this file whenever a step is finished._
+_Last updated: 2026-12-07. Update this file whenever a step is finished._
 
-This file records what is done, what is open and what comes next. Course requirements are
-in `docs/COURSE.md`; data notes are in `docs/DATA.md`; **every choice the team has made,
-with the alternatives it beat, is in `docs/DECISIONS.md`** — that is the file to read
-before the defence.
+This file records what is done, what is open and what comes next — the moving state only.
+The fixed rules live elsewhere and are not repeated here: course requirements and deadlines
+in `docs/COURSE.md`, data notes in `docs/DATA.md`, and **every choice the team has made,
+with the alternatives it beat, in `docs/DECISIONS.md`** — that is the file to read before
+the defence.
 
-## Deadlines
-
-| Milestone | Date | Status |
-|---|---|---|
-| Technical proposal (`SecondsMatter_TechnicalProposal.pdf`) | 6 Dec 2026, 23:59 | Revised 6 Dec: 15 pages, checked against the guidelines. Waiting on a read-through and the submission |
-| Final submission (repo + Moodle zip) | 3 Jan 2027, 23:59 | In progress |
+**One deadline is left: the final submission, 3 Jan 2027, 23:59.** The technical proposal
+was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
+`docs/COURSE.md`.
 
 ## Done
 
@@ -28,9 +26,12 @@ before the defence.
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Tests:** 4, passing with `uv run pytest`.
-- **Technical proposal** (revised 6 Dec 2026): `docs/TECHNICAL_PROPOSAL.md` is the source, `docs/images/architecture.svg` the layer-and-request diagram, and `docs/SecondsMatter_TechnicalProposal.pdf` the file to submit (15 pages). The `.docx` is generated from the Markdown and Word exports the PDF, so the source is the only file to edit. The architecture of section 5 is designed, not built. Sections 7 and 8 are compared against the final delivery, so they are a commitment: read them before changing scope.
+- **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
+
+What each one has to be is defined in `docs/COURSE.md`; this table is only how far each
+one has got.
 
 | Component | Status |
 |---|---|
@@ -51,7 +52,7 @@ before the defence.
 - No API key on the deployed app, so the sidebar says the key is not set. Expected until the agent exists.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
-- **Tracing settings, from the handbook and Week 10:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
+- **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
 - **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request a second member reads** (D17). `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 
@@ -65,7 +66,7 @@ decision there is made, not tried**: it moves to "Done" here once it works in th
 
 Four are genuinely still open. They have deadlines because an open decision stops being
 harmless on the day the work needs it. Options and trade-offs are in `docs/DECISIONS.md`
-(O1–O3) and in section 10.3 of the proposal.
+(O1–O3) and in §10.3 of the proposal.
 
 | Open | Due | Blocks |
 |---|---|---|
@@ -82,7 +83,7 @@ real tool (`list_available_units`) over a stub fleet, `tracing.py`, the API key 
 Streamlit Secrets, and **one complete trace of one request visible in Langfuse from the
 deployed application**.
 
-The order is deliberate and is argued in section 10.2 of the proposal: nothing of the AI
+The order is deliberate and is argued in §10.2 of the proposal: nothing of the AI
 side exists yet, so the risk worth killing first is "the pieces do not connect", not "a
 calculation is imprecise". The simulation, the real ETA and the coverage metrics come next
 (11–18 Dec) and need O1 answered by 10 Dec.

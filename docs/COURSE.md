@@ -1,28 +1,30 @@
 # Course Requirements
 
-What the course asks for. The documents in `docs/reference/` take precedence over this
-file and over `CLAUDE.md`:
+What the course asks for, and the only file that states it. `docs/DEVELOPMENT_STATUS.md`
+tracks how far we are against this list; it does not restate it. The documents in
+`docs/reference/` take precedence over this file and over `CLAUDE.md`:
 
-- `Project_Guidelines.pdf`
-- `Technical_Proposal_Guidelines.pdf`
-- `Proposal_Week_03.pdf`
-- `Capstone_Handbook.pdf` and the weekly class decks (`Week2`–`Week11`): what is taught and
-  the checks to run before trusting the application and its deployment
-- `SecondsMatter_Proposal.pdf` — the team's own starting concept, not a commitment
-- `README_TEMPLATE.md` — referenced by the guidelines, not yet in the repo
+- `Project_Guidelines.pdf` — governs the final submission
+- `Capstone_Handbook.pdf` — what is taught, and the checks to run before trusting the
+  application and its deployment
+- `README_TEMPLATE.md` — referenced by the guidelines, **not yet in the repo**
+
+The weekly class decks and the proposal-stage documents were removed on 7 Dec 2026, once the
+proposal was delivered and what they taught had been written into this file and into
+`docs/DECISIONS.md`. Git history still has them.
 
 Nothing here is an instructor approval. When a requirement is unclear, ask the
 instructor rather than inferring one.
 
 ## Deadlines
 
-**Technical proposal — 6 Dec 2026, 23:59.** One PDF named
-`TeamName_TechnicalProposal.pdf`, with the 10 sections of the guidelines in order, no
-code and no placeholder sections. The final delivery is compared against its section 7
-(scope) and section 8 (plan), so it should commit only to what can be built.
+**Technical proposal — delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf`,
+15 pages. It is the submitted document and is never edited. The final delivery is compared
+against its **§7 (scope)** and **§8 (plan)**, so those two sections are a commitment: read
+them before changing scope.
 
-**Final submission — 3 Jan 2027, 23:59.** Late penalties out of 20: −2, −5 and −9 points
-for days 1–3; after that it is not accepted.
+**Final submission — 3 Jan 2027, 23:59.** The one deadline still ahead. Late penalties out
+of 20: −2, −5 and −9 points for days 1–3; after that it is not accepted.
 
 - Only the **default branch** counts.
 - `mb-cardoso` must be a collaborator on the repository.
