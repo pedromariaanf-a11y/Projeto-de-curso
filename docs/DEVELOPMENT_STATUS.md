@@ -26,7 +26,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Tests:** 4, passing with `uv run pytest`.
-- **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` stays as the editable source of the layer-and-request diagram and will feed `docs/ARCHITECTURE.md`. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
+- **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
 
