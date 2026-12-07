@@ -48,8 +48,9 @@ uv run pytest
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident and response tables |
 | `tests/` | Automated tests |
 | `docs/DEVELOPMENT_STATUS.md` | What is done, what is missing, next step |
+| `docs/SecondsMatter_TechnicalProposal.pdf` | The proposal delivered on 6 Dec 2026; never edited |
 | `notebooks/` | Exploratory analysis (reusable code moves to `src/`) |
-| `docs/reference/` | Course guidelines and project proposals |
+| `docs/reference/` | The course guidelines and handbook |
 | `pyproject.toml`, `uv.lock` | Dependencies pinned with uv (must stay at the root) |
 | `.env.example` | Names of required environment variables, no values |
 | `data/`, `.venv/` | Local only, never committed: datasets and the Python environment |

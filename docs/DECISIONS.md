@@ -9,7 +9,9 @@ what changed it — do not delete the old reasoning, because "we tried X and it 
 better answer at the defence than "we chose Y". Decisions that are not yet made are at the
 bottom, with their options and their deadline; the day one is made it moves up.
 
-`§` references point to sections of `docs/TECHNICAL_PROPOSAL.md`.
+`§` references point to sections of `docs/SecondsMatter_TechnicalProposal.pdf`, the proposal
+submitted on 6 December 2026. That PDF is the delivered document and is never edited: the
+final submission is compared against its §7 (scope) and §8 (plan).
 
 ---
 

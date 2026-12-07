@@ -24,6 +24,3 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
-
-# Intermediate for the proposal PDF, regenerated from docs/TECHNICAL_PROPOSAL.md
-docs/*.docx

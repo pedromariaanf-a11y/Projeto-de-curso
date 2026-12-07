@@ -39,8 +39,10 @@ Every member must be able to defend every line at the defence, including AI-writ
 - Ask when unsure. Never invent a course requirement or assume the instructor approved
   something.
 - The course documents in `docs/reference/` take precedence over this file.
-- Dates: technical proposal 6 Dec 2026, final submission 3 Jan 2027. Details in
-  `docs/COURSE.md`.
+- Dates: the technical proposal was delivered 6 Dec 2026; the final submission is due
+  3 Jan 2027. Details in `docs/COURSE.md`. The delivered proposal
+  (`docs/SecondsMatter_TechnicalProposal.pdf`) is never edited, and its §7 and §8 are what
+  the final delivery is compared against.
 - Six components must exist by the end: AI integration, a conversational agent,
   team-written tools, document reading, a layered architecture, and tracing. How each one
   is built is open.
