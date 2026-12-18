@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-07. Update this file whenever a step is finished._
+_Last updated: 2026-12-18. Update this file whenever a step is finished._
 
 This file records what is done, what is open and what comes next — the moving state only.
 The fixed rules live elsewhere and are not repeated here: course requirements and deadlines
@@ -25,6 +25,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
   uv run python -m ipykernel install --user --name secondsmatter --display-name "SecondsMatter (uv)"
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
+- **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`), one `send()` that returns the raw reply so callers check `stop_reason`, effort `low`, the system prompt with the safety rules of D4 and D18. Verified on 18 Dec against the real API with `uv run python -m secondsmatter.llm` (`end_turn`, 305 tokens in, 4 out). No tools yet, and no automated test: it calls the network.
 - **Tests:** 4, passing with `uv run pytest`.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
@@ -35,7 +36,7 @@ one has got.
 
 | Component | Status |
 |---|---|
-| 1. AI integration (structured output) | Not started: no model SDK in the dependencies |
+| 1. AI integration (structured output) | Started: one model call verified; no structured output yet |
 | 2. Conversational agent | Not started: chat input disabled |
 | 3. Tools + `docs/TOOLS.md` | Not started |
 | 4. Documents | Not started |
@@ -77,13 +78,16 @@ harmless on the day the work needs it. Options and trade-offs are in `docs/DECIS
 
 ## Next step
 
-**The vertical slice (7–10 Dec), before any feature is widened.** One model call through a
-new `llm.py`, the system prompt and the first schema in `prompts.py` and `schemas.py`, one
-real tool (`list_available_units`) over a stub fleet, `tracing.py`, the API key in
-Streamlit Secrets, and **one complete trace of one request visible in Langfuse from the
-deployed application**.
+**The vertical slice, split into four steps (decided 18 Dec).** The original plan for
+7–10 Dec did not start; the course API key arrived on 18 Dec.
 
-The order is deliberate and is argued in §10.2 of the proposal: nothing of the AI
-side exists yet, so the risk worth killing first is "the pieces do not connect", not "a
-calculation is imprecise". The simulation, the real ETA and the coverage metrics come next
-(11–18 Dec) and need O1 answered by 10 Dec.
+- **A0 — done.** The key in a local `.env`, ignored by Git.
+- **A1 — done.** One model call through `llm.py`, with `prompts.py`.
+- **A2 — next.** `schemas.py` and `tools.py`: the `IncidentDraft` schema and the
+  `extract_incident` tool, as a strict tool (decision to record as D20), with tests.
+  No API call needed.
+- **A3.** `agent.py` and the chat input in `streamlit_app.py`: the first end-to-end run.
+
+Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
+order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
+not connect". O1 (ETA) is overdue since 10 Dec and blocks the simulation.
