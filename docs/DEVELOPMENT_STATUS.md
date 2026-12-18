@@ -16,7 +16,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 
 - **Packaging:** `uv` + Python 3.12, exact pins, `uv.lock` committed.
 - **Config** (`src/secondsmatter/config.py`): the model ID is one line; the API key is checked for presence but never stored.
-- **Interface** (`streamlit_app.py`): AI-interaction disclosure (EU AI Act Art. 50) and the "academic simulation only" warning. The chat runs `run_turn()`; the conversation lives in `st.session_state`, with a separate list of what the screen shows; a panel beside it shows the current incident draft, with a missing priority highlighted; a failed turn is reported and can be sent again; "New conversation" starts over. Without an API key the chat is disabled.
+- **Interface** (`streamlit_app.py`): AI-interaction disclosure (EU AI Act Art. 50) and the "academic simulation only" warning. The chat runs `run_turn()`; the conversation lives in `st.session_state`, with a separate list of what the screen shows; a panel beside it shows the current incident draft, with a missing priority highlighted; a failed turn is reported and can be sent again; "New conversation" starts over. The chat opens only with the password, and stays closed when the key or the password is not set (D26).
 - **Deployed:** https://secondsmatter.streamlit.app/ — every push to `main` redeploys.
 - **Data** (`src/secondsmatter/data.py`, `uv run python -m secondsmatter.data 2025`): downloads one year from DataSF `nuek-vuh3` and builds two local Parquet tables in `data/` (not in Git). 2025 snapshot: **369,089 responses** (one row per unit sent) and **183,325 incidents** (one row per emergency), matching the API's own counts. Of the responses, 124 distinct ambulance units; median 8.2 min dispatch-to-on-scene and 70.2 min busy. Provenance and quality go to `data/sf_ems_2025_info.json`.
 - **Notebooks:** `ipykernel==7.4.0` in its own `notebooks` group, not in `dev`, so a plain `uv sync` (what the deployment runs) leaves the 22-package Jupyter stack out. `notebooks/01_explore_sf_ems_api.ipynb` asks for the kernel **SecondsMatter (uv)**, which points at `.venv`, so notebooks use the project's own package versions. The kernel is registered per machine, so each member runs these two commands once:
@@ -28,7 +28,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 - **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`). `send(messages, tools)` returns the raw reply so callers check `stop_reason`, and turns SDK failures into `ModelError` (D21). Effort `low`; the system prompt carries the rules of D4, D18 and D22. Verified against the real API with `uv run python -m secondsmatter.llm`.
 - **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Accepted by the real API on 18 Dec (strict schema included).
 - **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
-- **Tests:** 22, passing with `uv run pytest`, locally and on CI. None calls the API. Trimmed from 28 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12).
+- **Tests:** 23, passing with `uv run pytest`, locally and on CI. None calls the API. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
@@ -52,7 +52,7 @@ one has got.
 - Ambulance types (`MEDIC`, `BLS`, `PRIVATE`) are an **unverified assumption**; `als_unit` is the observed field.
 - 1,326 of 369,089 responses (0.4%) have impossible negative durations, stored as empty. Quality findings are for 2025 only.
 - The source has no fleet rosters, shifts or vehicle GPS, so unit availability and start positions are **inputs we set** at the start of a scenario, labelled as such wherever they are shown.
-- No API key on the deployed app, so the sidebar says the key is not set and the chat is disabled. Expected until publication (D26).
+- The deployed app has neither the key nor `APP_PASSWORD` in its Secrets yet, so its chat stays closed. Pasting both into App settings -> Secrets is the team's step (D26); the password reaches the evaluators with the submission, never through Git.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
 - **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
@@ -102,8 +102,12 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
   ("Traffic Collision"). The protocol's eligibility rules (D9, D24) read the call type, so
   that mapping is needed when the fleet tools are built.
 
-**Next — publication (D26).** The key in Streamlit Secrets behind a password, so the
-public URL cannot spend the budget. Until then the deployed chat stays disabled.
+- **Publication (D26) — built 18 Dec.** The password gate, checked locally: without
+  `APP_PASSWORD` the chat is closed; a wrong password is rejected; the right one opens the
+  chat; reloading the page asks again. What is left is the team's: the key and the password
+  in the deployed app's Secrets.
+
+**Next — tracing** (`tracing.py`, Langfuse).
 
 **The plan to the deadline (agreed 18 Dec).** The slice proved that the pieces connect, the
 risk §10.2 of the proposal put first; what is left is ordered so that each step has what it

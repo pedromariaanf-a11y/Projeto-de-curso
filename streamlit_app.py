@@ -7,7 +7,7 @@ This file only renders the page and calls the application layers in
 import streamlit as st
 
 from secondsmatter.agent import Conversation, run_turn
-from secondsmatter.config import get_settings
+from secondsmatter.config import get_settings, password_matches
 
 # How each failed turn is worded on screen. The agent has already undone the
 # turn (D21), so the dispatcher can simply send the message again.
@@ -61,7 +61,25 @@ with st.sidebar:
         st.success("Model credentials configured")
     else:
         st.error("ANTHROPIC_API_KEY is not set (see `.env.example`)")
+    if not settings.has_app_password:
+        st.error("APP_PASSWORD is not set, so the chat stays closed (see `.env.example`)")
     st.button("New conversation", on_click=start_conversation)
+
+# The chat opens only when both secrets are configured (D26). A deployment that
+# forgot the password therefore stays closed instead of open to the public.
+chat_ready = settings.has_api_key and settings.has_app_password
+
+# The password is asked once per browser session. st.stop() ends the script
+# here, so without the password the chat is never drawn, not merely hidden.
+if chat_ready and not st.session_state.get("unlocked"):
+    with st.form("password"):
+        attempt = st.text_input("Password", type="password")
+        if st.form_submit_button("Open the assistant"):
+            if password_matches(attempt):
+                st.session_state.unlocked = True
+                st.rerun()
+            st.error("Wrong password.")
+    st.stop()
 
 chat_column, draft_column = st.columns([2, 1])
 
@@ -72,9 +90,9 @@ with chat_column:
 
 message = st.chat_input(
     "Describe an incident (simulated)"
-    if settings.has_api_key
-    else "The assistant needs an API key (see the sidebar).",
-    disabled=not settings.has_api_key,
+    if chat_ready
+    else "The assistant is not configured (see the sidebar).",
+    disabled=not chat_ready,
 )
 
 if message:

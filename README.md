@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the deployed chat stays disabled until the key is published behind a password, and the fleet tools, the protocol document and tracing are not built yet.
+**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the chat opens only with a password, and the fleet tools, the protocol document and tracing are not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
@@ -96,6 +96,11 @@ Deployed on Streamlit Community Cloud from the `main` branch, with `streamlit_ap
 the entrypoint and Python 3.12 (set under Advanced settings). Dependencies are installed
 from `uv.lock`. Every push to `main` redeploys the app. Secrets are set in the app's
 Secrets settings, using the names in `.env.example`.
+
+The chat asks for a password (`APP_PASSWORD`) before it opens, so the public URL cannot
+spend the API budget; without the password set, the chat stays closed. The password is
+given to evaluators with the submission, never in this repository. Locally, put the same
+name in `.env`.
 
 ## Credits
 
