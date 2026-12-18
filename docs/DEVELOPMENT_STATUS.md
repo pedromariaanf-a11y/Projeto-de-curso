@@ -25,8 +25,10 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
   uv run python -m ipykernel install --user --name secondsmatter --display-name "SecondsMatter (uv)"
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
-- **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`), one `send()` that returns the raw reply so callers check `stop_reason`, effort `low`, the system prompt with the safety rules of D4 and D18. Verified on 18 Dec against the real API with `uv run python -m secondsmatter.llm` (`end_turn`, 305 tokens in, 4 out). No tools yet, and no automated test: it calls the network.
-- **Tests:** 4, passing with `uv run pytest`.
+- **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`). `send(messages, tools)` returns the raw reply so callers check `stop_reason`, and turns SDK failures into `ModelError` (D21). Effort `low`; the system prompt carries the rules of D4, D18 and D22. Verified against the real API with `uv run python -m secondsmatter.llm`.
+- **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Not yet sent to the real API.
+- **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model; not yet in the interface.
+- **Tests:** 28, passing with `uv run pytest`, locally and on CI. None calls the API.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
@@ -36,11 +38,11 @@ one has got.
 
 | Component | Status |
 |---|---|
-| 1. AI integration (structured output) | Started: one model call verified; no structured output yet |
-| 2. Conversational agent | Not started: chat input disabled |
-| 3. Tools + `docs/TOOLS.md` | Not started |
+| 1. AI integration (structured output) | Started: the `IncidentDraft` strict tool, tested; not yet sent to the real model |
+| 2. Conversational agent | Started: the loop works in tests with a fake model; chat input still disabled |
+| 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 and O2 |
 | 4. Documents | Not started |
-| 5. Layered architecture | Designed (proposal §5.1); config, data and interface are separate today |
+| 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
 | 6. Tracing | Not started: Langfuse account not created |
 | Evaluation set (10–20 cases) | Decided: 12 cases, built 23–27 Dec (D15) |
 | `docs/ARCHITECTURE.md` | Not started: 28–31 Dec |
@@ -83,11 +85,16 @@ harmless on the day the work needs it. Options and trade-offs are in `docs/DECIS
 
 - **A0 — done.** The key in a local `.env`, ignored by Git.
 - **A1 — done.** One model call through `llm.py`, with `prompts.py`.
-- **A2 — next.** `schemas.py` and `tools.py`: the `IncidentDraft` schema and the
-  `extract_incident` tool, as a strict tool (decision to record as D20), with tests.
-  No API call needed.
-- **A3.** `agent.py` and the chat input in `streamlit_app.py`: the first end-to-end run.
+- **A2 — done.** `schemas.py` and `tools.py`: the `IncidentDraft` schema and the
+  `extract_incident` strict tool (D20), with tests.
+- **A3a — done.** `agent.py`: the loop, tested with a fake model (D21). D8 reworded,
+  D22 (answer in the dispatcher's language) added to the prompt.
+- **A3b — next.** The chat input in `streamlit_app.py`, the conversation kept in
+  `st.session_state`, a panel with the current draft, and the first end-to-end run with
+  the real model: one incident with a priority, one without (the assistant must ask),
+  one correction.
 
-Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
+Then publication: the key in Streamlit Secrets behind a password, so the public URL
+cannot spend the budget (to be recorded as D23). Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
 order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
 not connect". O1 (ETA) is overdue since 10 Dec and blocks the simulation.

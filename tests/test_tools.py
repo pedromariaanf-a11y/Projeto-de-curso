@@ -9,7 +9,13 @@ from dataclasses import MISSING, fields
 import pytest
 
 from secondsmatter.schemas import INCIDENT_DRAFT_SCHEMA, IncidentDraft
-from secondsmatter.tools import EXTRACT_INCIDENT_TOOL, ConversationState, extract_incident
+from secondsmatter.tools import (
+    EXTRACT_INCIDENT_TOOL,
+    TOOLS,
+    ConversationState,
+    extract_incident,
+    run_tool,
+)
 
 # Keywords the API rejects with a 400 in strict mode (structured outputs,
 # "JSON Schema limitations").
@@ -126,3 +132,13 @@ def test_second_call_replaces_the_draft():
     extract_incident({**COMPLETE_INPUT, "location_text": "Mission St and 16th St"}, state)
 
     assert state.incident.location_text == "Mission St and 16th St"
+
+
+# Break caught: extract_incident is left out of TOOLS, so the model never sees it;
+# or a tool is offered but no function is wired to its name, so every call to it
+# would come back "unknown tool".
+def test_every_offered_tool_can_be_run():
+    assert "extract_incident" in [tool["name"] for tool in TOOLS]
+    for tool in TOOLS:
+        result = run_tool(tool["name"], COMPLETE_INPUT, ConversationState())
+        assert "Unknown tool" not in result.get("error", "")

@@ -136,7 +136,7 @@ The system prompt and the tool descriptions do the steering instead.
 - *Forcing the first tool call* — above.
 - *A fixed code-driven workflow* — explicitly does not count as a conversational agent.
 
-### D8 — Five granular tools; only `confirm_dispatch` writes, and it asks first
+### D8 — Five granular tools; only `confirm_dispatch` changes the simulated fleet, and it asks first
 
 **Decided** 4 Dec 2026 · not yet tried · §5.5
 
@@ -149,6 +149,20 @@ single place, easy to audit and easy to defend.
   would be met on paper only; nothing to chain, nothing to see in the trace.
 - *Several tools that write* — every one of them would need its own confirmation, and the
   safety property would be spread across the codebase instead of living in one function.
+
+**Changed 18 Dec 2026: "writes" now says what it meant.** The entry said only
+`confirm_dispatch` *writes*, and D20 then made `extract_incident` write the incident draft
+into the conversation state. Both are true, so the wording had to change, not the design.
+The safety property was always about acting on the simulated world: committing a unit is
+the one effect that stands for a real dispatch, and it is the only one that asks a person
+first. Recording what the dispatcher said acts on nothing, and asking a person to confirm
+every address noted down would add a click per call and protect nothing.
+
+- *Making `extract_incident` return the draft and letting `agent.py` store it* — D8 would
+  hold to the letter, and the tool would change no state at all, which is the argument D20
+  rests on.
+- *Having `extract_incident` ask for confirmation too* — the letter of the old rule, at the
+  cost of a confirmation before any recommendation exists.
 
 ### D9 — The protocol document decides eligibility, on the main path
 
@@ -438,6 +452,61 @@ schema against the documented strict-mode rules before the API ever sees it.
 **What would change it.** The model not calling the tool when it should, in A3 or in the
 evaluation set (D15). The first fixes are the tool description and the system prompt;
 JSON outputs are the fallback.
+
+### D21 — The agent loop: the conversation only grows, and a turn is all or nothing
+
+**Decided** 18 Dec 2026 · working in tests with a fake model, not yet in the interface ·
+§5.3
+
+**Why.** `agent.py` sends the conversation and the tools, runs each tool the model asks
+for, appends the results and asks again, until the model answers. Four rules shape it:
+
+- **The conversation only grows.** Each reply is stored exactly as the API returned it,
+  thinking blocks included, and `system` and `tools` are sent unchanged on every request.
+  Claude Haiku 5.5 records a fingerprint of what each piece of its reasoning rests on and
+  may reject a request with a 400 if an earlier message, the system prompt or a tool
+  changed ("preserved thinking" in the API documentation).
+- **A turn is all or nothing.** A turn that does not end in a normal answer — a refusal, a
+  cut-off at `max_tokens`, too many rounds, an API failure — puts the messages *and* the
+  state back as they were before the dispatcher's message. Removing the end of the
+  conversation never touches what earlier reasoning rests on, and restoring the state too
+  keeps the draft on screen and the model's memory in agreement.
+- **At most five requests per dispatcher message.** A normal turn takes one or two; the
+  limit stops a model that keeps asking for tools from spending the budget.
+- **SDK errors stop in `llm.py`.** It raises its own `ModelError`, so `agent.py` never
+  imports `anthropic` (D12). The SDK has already retried transient failures twice (D11).
+
+The loop takes the function that talks to the model as an argument, so the tests replace
+it with a scripted fake. That is the only way they can run on CI, which has no API key.
+
+**Alternatives, and why not.**
+- *Keeping a failed turn* — leaves half an answer in the conversation, or a tool call with
+  no result, which the API rejects on the next request.
+- *Undoing the messages but not the state* — the first version of this design. A draft
+  recorded by a tool call in a failed turn would stay on screen while the model has no
+  memory of it.
+- *No limit on rounds* — one misbehaving turn could spend the month's budget.
+- *Testing against the real API* — costs money, answers differently each time, and cannot
+  run on CI. Whether the real model chooses well is the evaluation set's question (D15).
+- *The SDK's Tool Runner* (`client.beta.messages.tool_runner`), which runs the loop for
+  you — a beta helper, and the loop is the conversational-agent component we are asked to
+  build and defend line by line. The undo, the round limit and the state need our control.
+
+### D22 — The assistant answers in the dispatcher's language
+
+**Decided** 18 Dec 2026 · in the system prompt, not yet seen in use · —
+
+**Why.** The data is from San Francisco and the jury is Portuguese. Answering in the
+language the dispatcher writes in serves both: a demonstration in Portuguese reads in
+Portuguese, and addresses, call types and unit names stay exactly as the data has them,
+untranslated, so they can be matched against it. It is written into the system prompt so
+it does not vary from one answer to the next.
+
+**Alternatives, and why not.**
+- *Always English* — consistent with the data and the code; a Portuguese jury reads every
+  answer in English.
+- *Always Portuguese* — consistent with the jury; mixes Portuguese prose with English data
+  values, and an English-speaking user gets Portuguese.
 
 ---
 
