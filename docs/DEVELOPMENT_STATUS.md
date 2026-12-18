@@ -105,9 +105,22 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
 **Next — publication (D26).** The key in Streamlit Secrets behind a password, so the
 public URL cannot spend the budget. Until then the deployed chat stays disabled.
 
-Then tracing (`tracing.py`, Langfuse). The
-order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
-not connect". O1 (ETA) is on hold until 20 Dec and blocks the simulation.
+**The plan to the deadline (agreed 18 Dec).** The slice proved that the pieces connect, the
+risk §10.2 of the proposal put first; what is left is ordered so that each step has what it
+reads.
+
+| Days | Step | Why here |
+|---|---|---|
+| 19 Dec | Publication (D26): the key behind a password | Half a day; the public demo works |
+| 19–20 Dec | Tracing (`tracing.py`, Langfuse) | On before the fleet tools, so the failures found while building them are traced (component 6) |
+| 20 Dec | Decide O1; the D23 tables and the travel-time table (one day at most) | Everything the simulation reads |
+| 21–24 Dec | Simulated fleet, fleet tools, protocol document (D24) and `protocol.py`, `DispatchRecommendation` | The core of the project, about four days |
+| 25–27 Dec | Evaluation set, 12 cases (D15), and the measured ceiling (D25) | Needs the recommendations working |
+| 28–31 Dec | `docs/ARCHITECTURE.md`, README, finishing | |
+| 1–3 Jan | Buffer, fresh-clone check, zip, submission | Late days cost 2, 5 and 9 points |
+
+Christmas falls inside the fleet block. If 24–25 Dec are not worked, the fleet moves to
+21–26 Dec and the evaluation set shrinks first, as D15 already allows.
 
 ## Later, if time allows
 
