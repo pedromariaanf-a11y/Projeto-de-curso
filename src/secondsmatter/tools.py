@@ -62,3 +62,24 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
             "from the description."
         )
     return result
+
+
+# Every tool the model is offered, in a fixed order. Built once and sent unchanged
+# on every request: Haiku 5.5 checks that the tools did not change under its
+# earlier reasoning, and may reject the request if they did.
+TOOLS = [EXTRACT_INCIDENT_TOOL]
+
+# The Python function behind each tool name.
+_FUNCTIONS = {"extract_incident": extract_incident}
+
+
+def run_tool(name: str, tool_input: dict, state: ConversationState) -> dict:
+    """Run the tool the model asked for, by name.
+
+    A name with no function behind it is answered, not raised (D11): the model
+    learns the tool does not exist and can answer differently.
+    """
+    function = _FUNCTIONS.get(name)
+    if function is None:
+        return {"status": "error", "error": f"Unknown tool: {name}"}
+    return function(tool_input, state)

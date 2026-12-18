@@ -5,13 +5,17 @@ parameters, return value and failures for each one. The code is in
 `src/secondsmatter/tools.py`; each tool there has two halves, the definition the model
 reads and the Python function the agent loop runs.
 
-Two rules hold for every tool:
+Three rules hold for every tool:
 
 - **The model never runs code.** It asks for a tool by name, with input that strict tool
   use guarantees matches the tool's schema (D20). Our code runs the function and sends the
   result back.
 - **A tool never raises into the conversation** (D11). A failure is returned as a result
   with `"status": "error"` and a message the model can act on.
+- **Only the tools in `TOOLS` are offered**, the same list on every request, and
+  `run_tool()` runs one by name. A name with no function behind it comes back as
+  `{"status": "error", "error": "Unknown tool: <name>"}`, sent to the model as an error
+  result (`is_error: true`).
 
 A tool is added here in the same change that adds it to the code.
 

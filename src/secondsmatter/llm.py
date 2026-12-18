@@ -13,7 +13,7 @@ Smoke check, to confirm a key and an environment work:
 from functools import lru_cache
 
 import anthropic
-from anthropic.types import Message, MessageParam
+from anthropic.types import Message, MessageParam, ToolParam
 
 from secondsmatter.config import get_settings
 from secondsmatter.prompts import SYSTEM
@@ -25,6 +25,17 @@ MAX_TOKENS = 2048
 # How much the model thinks before it answers. The model's own default is
 # "medium"; the work we give it does not need that much, and "low" costs less.
 EFFORT = "low"
+
+
+class ModelError(Exception):
+    """The model API could not be reached, or rejected the request.
+
+    Not used for a refusal by the model: that arrives as a normal reply with
+    `stop_reason == "refusal"`, and the agent loop handles it. The SDK's own
+    exceptions stop here: the layers above catch this one and never import
+    `anthropic` (D12). The message is written for the person using the
+    application.
+    """
 
 
 @lru_cache(maxsize=1)
@@ -42,8 +53,9 @@ def _client() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
-def send(messages: list[MessageParam]) -> Message:
-    """Send one conversation to the model and return its reply unchanged.
+def send(messages: list[MessageParam], tools: list[ToolParam]) -> Message:
+    """Send one conversation, and the tools the model may ask for, and return the
+    model's reply unchanged.
 
     The reply comes back raw, not unpacked, because the caller has to read
     `stop_reason` before it reads the content: a refusal arrives as an ordinary
@@ -51,15 +63,26 @@ def send(messages: list[MessageParam]) -> Message:
     was cut off mid-sentence. Unpacking the text here would hide both.
 
     Transient failures -- a rate limit, a 5xx -- are retried twice by the SDK
-    itself, which is the behaviour D11 describes, so we add no retry loop.
+    itself, which is the behaviour D11 describes, so we add no retry loop. What
+    still fails after that is raised as ModelError.
     """
-    return _client().messages.create(
-        model=get_settings().llm_model,
-        max_tokens=MAX_TOKENS,
-        system=SYSTEM,
-        messages=messages,
-        output_config={"effort": EFFORT},
-    )
+    try:
+        return _client().messages.create(
+            model=get_settings().llm_model,
+            max_tokens=MAX_TOKENS,
+            system=SYSTEM,
+            tools=tools,
+            messages=messages,
+            output_config={"effort": EFFORT},
+        )
+    # Most specific first: AuthenticationError is a kind of APIStatusError, and
+    # Python uses the first `except` that matches.
+    except anthropic.AuthenticationError as error:
+        raise ModelError("The API key is missing or invalid (see .env.example).") from error
+    except anthropic.APIConnectionError as error:
+        raise ModelError("Could not reach the model API. Check the network connection.") from error
+    except anthropic.APIStatusError as error:
+        raise ModelError(f"The model API rejected the request ({error.status_code}).") from error
 
 
 def main() -> None:
@@ -70,13 +93,9 @@ def main() -> None:
     without starting the application.
     """
     try:
-        reply = send([{"role": "user", "content": "Reply with the single word: ready."}])
-    except anthropic.AuthenticationError:
-        raise SystemExit("ANTHROPIC_API_KEY is missing or invalid (see .env.example).")
-    except anthropic.APIConnectionError:
-        raise SystemExit("Could not reach the API. Check the network connection.")
-    except anthropic.APIStatusError as error:
-        raise SystemExit(f"The API rejected the request: {error.status_code} {error.message}")
+        reply = send([{"role": "user", "content": "Reply with the single word: ready."}], tools=[])
+    except ModelError as error:
+        raise SystemExit(str(error))
 
     print(f"model        {reply.model}")
     print(f"stop_reason  {reply.stop_reason}")
