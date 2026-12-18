@@ -6,7 +6,7 @@ DataSF dataset `nuek-vuh3`, San Francisco Fire Department and EMS Dispatched Cal
 Service: `https://data.sf.gov/resource/nuek-vuh3.json`
 
 The dataset is live and updated daily. Extracts are date-scoped, reproducible and saved
-as local snapshots in `data/` (never in Git); the app never downloads at startup, and the
+as local snapshots in `data/` (never in Git, except the two small summary tables of D23, once built); the app never downloads at startup, and the
 demo must not depend on a live external request. Each snapshot records its source,
 extraction date, the source's own `data_as_of`, filters, transformations and quality
 checks (see `data/sf_ems_<year>_info.json`).

@@ -54,7 +54,7 @@ Every member must be able to defend every line at the defence, including AI-writ
 The root holds only `README.md`, `CLAUDE.md`, `streamlit_app.py`, `pyproject.toml`,
 `uv.lock`, `.env.example` and `.gitignore`. Code in `src/secondsmatter/`, tests in
 `tests/`, exploration in `notebooks/`, docs in `docs/` (course PDFs in `docs/reference/`),
-local data in `data/` (never in Git). Add a file or module only when a feature needs it,
+local data in `data/` (never in Git, except the two summary tables of D23). Add a file or module only when a feature needs it,
 and announce every new one. No empty placeholders.
 
 ```bash
@@ -69,7 +69,8 @@ dependency only when a feature uses it.
 ## Working rules
 
 - **Git:** one branch per step, opened from `main` and merged back through a pull request
-  once the tests pass on CI (D17). `main` stays runnable, and nothing is left on a branch at a
+  once the tests pass on CI (D17). Changes to docs or tests only, with no application code,
+  go straight to `main` once `uv run pytest` passes locally. `main` stays runnable, and nothing is left on a branch at a
   deadline. Pull before starting. Short commit messages in English, with no AI co-author
   trailer. Ask in chat before committing, pushing, opening a pull request or merging.
 - **Language:** code, docs and commit messages in English. Reply in Portuguese when a

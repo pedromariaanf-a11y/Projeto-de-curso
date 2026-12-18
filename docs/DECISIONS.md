@@ -269,8 +269,8 @@ to survive a restart.
 **Alternatives, and why not.**
 - *Calling DataSF at request time* — a live external dependency in the middle of a demo.
 
-**Open consequence.** `data/` is not in Git, so the deployed application has nothing to read.
-See open decision O3.
+**Consequence.** `data/` is not in Git, so the deployed application has nothing to read.
+D23 settles it: two small summary tables are committed.
 
 ### D15 — An evaluation set of 12 cases, built last
 
@@ -339,6 +339,18 @@ asked about any line at the defence; it is no longer a gate.
 - *Dropping branches and committing to `main`* — saves little, and puts unfinished work on
   the branch that is graded and deployed.
 
+**Changed 18 Dec 2026, later the same day: small changes go straight to `main`.** A change
+that touches only documentation or tests, and no application code (`src/` or
+`streamlit_app.py`), is committed to `main` directly once `uv run pytest` passes locally;
+CI still runs on the push. A change to the application code keeps its branch and pull
+request. A pull request for a reworded decision recorded nothing the commit message did
+not, and cost a round trip each time.
+
+- *A pull request for every change* — the rule above; ceremony without a check behind it
+  for changes that cannot break the deployed application.
+- *Straight to `main` for everything* — the application code is what redeploys and what
+  can break the demonstration, so it keeps the branch.
+
 ### D18 — Priority is an input; the protocol's target time is a constraint, not a weight
 
 **Decided** 6 Dec 2026 · not yet built · §5.3, §5.5
@@ -364,11 +376,13 @@ with urgency without anyone having assessed urgency.
   constraint cannot make that trade at all.
 
 **What would change it.** A protocol document with no target times (O2), which would force
-the targets to be ours and therefore an assumption to label as one.
+the targets to be ours and therefore an assumption to label as one. **That is now the case:**
+D24 makes the protocol ours, so its target times are derived from the 2025 data and labelled
+as our assumption. The design does not change; the label does.
 
 ### D19 — The trade-off is minutes against minutes, with a ceiling urgency sets
 
-**Decided** 6 Dec 2026 · method only, the ceiling is open (O4) · §5.5, §10.3
+**Decided** 6 Dec 2026 · method only, the ceiling is provisional (D25) · §5.5, §10.3
 
 **Why.** Ranking a faster unit against a better-covered one needs the two sides to be
 comparable, and *minutes against percentage points* is not comparable: any exchange rate
@@ -398,7 +412,7 @@ where the call is.
   documents component: the ceiling and the target time are read from it and quoted.
 - It makes the recommendation legible. "1.4 minutes later, 2.1 minutes better for the next
   call" is a sentence a dispatcher can act on, and it is the project's whole claim in one line.
-- It gives the evaluation set something measurable to report (O4).
+- It gives the evaluation set something measurable to report (D25).
 
 **Alternatives, and why not.**
 - *An absolute target per priority as a filter* — a city-wide deadline applied to a local
@@ -508,6 +522,80 @@ it does not vary from one answer to the next.
 - *Always Portuguese* — consistent with the jury; mixes Portuguese prose with English data
   values, and an English-speaking user gets Portuguese.
 
+### D23 — Two small summary tables are committed to Git
+
+**Decided** 18 Dec 2026 · was O3 · not yet built · §6.3
+
+**Why.** `data/` is not in Git (D14), so the deployed application has no data to read. Two
+summaries, built by `data.py` from the 2025 snapshot, are committed as a documented exception
+to that rule:
+
+- **the fleet table** — one row per ambulance unit (124 rows), as `make_fleet` builds it;
+- **a zone table** — one row per station area (45 in 2025): its centre, computed from the
+  coordinates of its incidents; its number of incidents, which is the demand that the
+  coverage indicator weighs (D3); and the median minutes to the scene of the first ambulance.
+
+Together they are a few kilobytes, and they are everything the ETA and the two indicators
+need. They are written as CSV, so a change to them can be read in a diff. Where in the
+repository they live is settled when the code that writes them exists. If the ETA ends up
+using a routing service (O1), a travel-time matrix between the 45 zones would be a third
+file of the same kind.
+
+**Alternatives, and why not.**
+- *Build the snapshot at first run on the deployed app* — keeps Git clean, and makes the
+  demonstration depend on an external request, which D14 rejects.
+- *A tiny synthetic fixture only* — the smallest repository, and the deployed demonstration
+  would show numbers not derived from real data.
+- *Commit the full Parquet tables* — tens of megabytes of response rows the application does
+  not read at request time.
+
+### D24 — The protocol document is written by the team, and labelled synthetic
+
+**Decided** 18 Dec 2026 · was O2 · not yet written · §5.6
+
+**Why.** The protocol decides which unit types serve each call type (D9), the target time
+for each priority (D18) and the ceiling of D19 (D25). We write it ourselves, from the call
+types that appear in the 2025 data, and label it a synthetic protocol for an academic
+simulation. Its target times are derived from the 2025 data — the 90th percentile of the
+response time for each priority is the first candidate — and the document states each
+derivation. It is quoted, not paraphrased, wherever the application uses it.
+
+Two facts make this the honest choice. What the priority codes `2` and `3` mean is not
+confirmed (`docs/DATA.md`), so no published protocol can be mapped onto them without
+inventing the mapping. And a simulation that presents a real agency's rules as its own
+risks misrepresenting that agency.
+
+**Alternatives, and why not.**
+- *Adapted from a published EMS protocol, cited* — more authority behind it, but our data
+  cannot be mapped onto its priority levels, and adapting it means changing a real agency's
+  rules while still citing them.
+- *A public Portuguese triage document* — fits the Lisbon motivation, and not the San
+  Francisco data or its call types.
+
+**What would change it.** Confirming what codes `2` and `3` mean in the dataset's own
+documentation. The document would then cite that source for the meaning; the rules would
+stay ours.
+
+### D25 — The ceiling of D19 is 2 minutes, provisional until measured
+
+**Decided** 18 Dec 2026 · was O4 · not yet built · §5.5, §10.3
+
+**Why.** The protocol document (D24) needs a number now, and the measurement needs the
+simulation, which does not exist yet. So the document states **2 minutes, marked
+provisional**. Once the simulation runs, the 2025 incidents are replayed with ceilings of 1,
+2 and 3 minutes, and the smallest one that still produces an alternative often enough for the
+feature to exist is kept. Too tight and the application always recommends the nearest unit;
+too loose and the ceiling stops limiting anything. The final number goes into the document
+with its derivation; whatever it is, it is shown to the dispatcher in minutes, and nothing is
+dispatched without a confirmation.
+
+**Alternatives, and why not.**
+- *Measure first, write no number until then* — purer, and it holds up the protocol document
+  and with it the documents component.
+- *Take it from a published standard* — none we know of states this trade-off.
+- *Drop the ceiling and offer only the fastest unit* — safe, and the application stops doing
+  the one thing the proposal says it is for (D19).
+
 ---
 
 ## Still open
@@ -515,54 +603,36 @@ it does not vary from one answer to the next.
 Each has a deadline, because an open decision stops being harmless on the day the work needs
 it. These are also §10.3 of the technical proposal.
 
-### O1 — How the ETA is estimated · due 10 Dec 2026
+### O1 — How the ETA is estimated · due 10 Dec 2026, on hold until 20 Dec
 
 Nothing in the architecture depends on it (the tool interface is the same either way), but
-the simulation cannot be built without it.
+the simulation cannot be built without it. **On hold by the team's choice on 18 Dec**: the
+chat (A3b), publication, tracing and the protocol document do not need it. It becomes
+indispensable the day the fleet simulation starts, because ranking candidate units, both
+indicators of D3 and the ceiling of D19 are all ETAs. Counting back from the evaluation set
+(23–27 Dec), that is **20 Dec at the latest**.
 
-- *Historical medians by zone pair* from the 2025 responses, with a city-wide fallback where a
-  pair was never seen. Defensible straight from the data, needs no external service; silent on
-  traffic and time of day, and sparse for rare pairs. **Current preference.**
-- *Straight-line distance at an assumed average speed* — simple and complete, but an assumption
-  the data does not support, and San Francisco's geography punishes it.
-- *A routing service* — realistic, and an external dependency with a key and a rate limit at
-  request time, which D14 argues against.
+**Found 18 Dec 2026: the former preference cannot be computed.** *Historical medians by zone
+pair* needs to know where each ambulance started, and the data has no vehicle positions and
+no home base (`docs/DATA.md`). It gives the incident's location only.
 
-### O2 — The origin of the operational protocol document · due 19 Dec 2026
+Whatever is chosen fills the same thing: a table of travel times between the 45 station
+areas, which is all the simulation reads. So a failed first choice costs only the table.
 
-- *Written by the team* from the dataset's own call types, labelled a synthetic protocol for a
-  simulation. Fully in our control; no external authority behind it.
-- *Adapted from a published EMS protocol*, cited. More credible; carries the risk of
-  misrepresenting a real agency's rules, which a simulation must not do.
-- *A public Portuguese triage document* — fits the Lisbon motivation, not the San Francisco
-  data.
-
-Whichever is chosen, the document is labelled as used for an academic simulation and is quoted
-rather than paraphrased.
-
-### O3 — Which summary tables are committed to Git · due 14 Dec 2026
-
-- *A small set of aggregates* (the fleet table and a zone-level demand summary, a few hundred
-  kilobytes) as a documented exception to the no-data-in-Git rule. **Current preference.**
-- *Build the snapshot at first run on the deployed app* — keeps Git clean, makes the demo depend
-  on an external request (D14).
-- *A tiny synthetic fixture only* — smallest repository, but the deployed demonstration would
-  then show numbers not derived from real data.
-
-### O4 — How much later an alternative may arrive · due 19 Dec 2026
-
-The ceiling of D19, and the one number in the application that no published source gives us.
-Blocked by O1 and by the coverage figures, so it cannot be answered before the week of 15-18
-Dec.
-
-- *Measure it*: run the 2025 incidents with a ceiling of one, two and three minutes and keep
-  the smallest one that still produces an alternative often enough for the feature to exist.
-  Too tight and the application always recommends the nearest unit; too loose and the ceiling
-  stops limiting anything. **Current preference**, because it is a measurement and not a
-  preference.
-- *Take it from a published standard* — none we know of states this trade-off.
-- *Drop it and offer only the fastest unit* — safe, and the application stops doing the one
-  thing it is for.
-
-Whatever the number, it is stated in the protocol document with its derivation, shown to the
-dispatcher in minutes, and nothing is dispatched without a confirmation.
+- *A routing service, called once and saved* — the team's preference. One request computes
+  road travel times between the 45 zone centres and is saved as a small CSV (D23), so the
+  demonstration makes no external request (D14). Every ETA is one formula: the observed
+  turnout time (`dispatch_dttm` to `response_dttm`) plus road time; inside a zone, road time
+  from its centre to a sample of its real incidents. A routing engine gives a car in free
+  traffic, not an ambulance, so the result is checked against the observed median of each
+  zone, and a systematic gap is corrected by one city-wide factor, measured and stated.
+  Candidate: the OSRM demo server (no key; "reasonable, non-commercial" use, at most one
+  request per second), with openrouteservice as the alternative; the usage terms are read in
+  full before the request. Capped at one day of work.
+- *Hybrid by station area* — the observed median inside the incident's own zone, plus the
+  distance between zone centres at an assumed speed for a unit elsewhere. **Rejected as
+  first proposed:** it mixes two kinds of minutes, so in a slow zone a unit next door could
+  look faster than one inside the zone, and D19 compares exactly those minutes.
+- *Distance at a speed fitted to the observed median* (8.2 min city-wide) — simple and
+  complete, but an assumption the data only partly supports, and San Francisco's geography
+  punishes it. **The fallback** if the routing request fails or its terms do not allow it.

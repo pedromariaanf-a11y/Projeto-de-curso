@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer works; the agent, tools and tracing are not built yet.
+**Status:** early development. The data layer, the model access, the first tool and the agent loop work and are tested; the chat is not yet connected in the interface, and the fleet tools, the protocol document and tracing are not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
@@ -45,9 +45,16 @@ uv run pytest
 |---|---|
 | `streamlit_app.py` | Interface only: renders the page and calls `src/secondsmatter/` |
 | `src/secondsmatter/config.py` | Settings from environment variables, including the model ID |
-| `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident and response tables |
-| `tests/` | Automated tests |
+| `src/secondsmatter/prompts.py` | The system prompt: the only place prompt text lives |
+| `src/secondsmatter/llm.py` | Model access: the only module that imports `anthropic` |
+| `src/secondsmatter/schemas.py` | The `IncidentDraft` schema the model's tool input must match |
+| `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
+| `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
+| `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response and fleet tables |
+| `tests/` | Automated tests, no API calls (run on CI for every push and pull request) |
 | `docs/DEVELOPMENT_STATUS.md` | What is done, what is missing, next step |
+| `docs/DECISIONS.md` | Every choice made, and why not the alternatives |
+| `docs/DATA.md`, `docs/TOOLS.md`, `docs/COURSE.md` | Data notes, tool reference, course requirements |
 | `docs/SecondsMatter_TechnicalProposal.pdf` | The proposal delivered on 6 Dec 2026; never edited |
 | `notebooks/` | Exploratory analysis (reusable code moves to `src/`) |
 | `docs/reference/` | The course guidelines and handbook |
@@ -76,6 +83,7 @@ This filters on `received_dttm` within the calendar year, requests a fixed list 
 | `sf_ems_2025_info.json` | Source, filter, columns, extraction time, latest `data_as_of`, quality checks |
 | `responses_2025.parquet` | One row per **unit sent**: times, unit type, durations in minutes |
 | `incidents_2025.parquet` | One row per **incident** (demand): call type, location, units and ambulances sent |
+| `fleet_2025.parquet` | One row per **ambulance unit**: type, responses, share with advanced care, median durations |
 
 Source rows are unit responses, so demand is counted in `incidents`, never in `responses`.
 Times are local San Francisco time without a time zone. `is_ambulance` (unit types `MEDIC`,

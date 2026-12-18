@@ -40,8 +40,8 @@ one has got.
 |---|---|
 | 1. AI integration (structured output) | Started: the `IncidentDraft` strict tool, tested; not yet sent to the real model |
 | 2. Conversational agent | Started: the loop works in tests with a fake model; chat input still disabled |
-| 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 and O2 |
-| 4. Documents | Not started |
+| 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 (the protocol they read is decided: D24) |
+| 4. Documents | Not started; the protocol's origin is decided (D24, written by the team) |
 | 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
 | 6. Tracing | Not started: Langfuse account not created |
 | Evaluation set (10–20 cases) | Decided: 12 cases, built 23–27 Dec (D15) |
@@ -56,7 +56,7 @@ one has got.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
 - **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
-- **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request; CI runs the tests on every one, and the author merges** (D17, changed 18 Dec). `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
+- **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request; CI runs the tests on every one, and the author merges** (D17, changed 18 Dec). A change to docs or tests only goes straight to `main` once the tests pass locally; application code keeps its branch. `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 
 ## Open questions
@@ -67,16 +67,19 @@ layers, frontend, evaluation set. Each is now an entry in `docs/DECISIONS.md` wi
 alternatives it beat, which is also the answer to "why not X?" at the defence. **A
 decision there is made, not tried**: it moves to "Done" here once it works in the code.
 
-Four are genuinely still open. They have deadlines because an open decision stops being
-harmless on the day the work needs it. Options and trade-offs are in `docs/DECISIONS.md`
-(O1–O3) and in §10.3 of the proposal.
+One is still open. O2, O3 and O4 were decided on 18 Dec and are now D23 (two summary
+tables in Git), D24 (a protocol written by the team, labelled synthetic) and D25 (the
+ceiling of D19 is 2 minutes, provisional until measured). None of them is built yet.
 
 | Open | Due | Blocks |
 |---|---|---|
-| O1 How the ETA is estimated | 10 Dec 2026 | The fleet simulation (11–14 Dec) |
-| O3 Which summary tables are committed to Git | 14 Dec 2026 | Numbers on the deployed app |
-| O2 Where the operational protocol document comes from | 19 Dec 2026 | The documents component (19–22 Dec) |
-| O4 How much later an alternative may arrive (the ceiling of D19) | 19 Dec 2026 | What the protocol document has to say |
+| O1 How the ETA is estimated | On hold until 20 Dec | The fleet simulation, the travel-time table |
+
+The former preference for O1, medians by zone pair, cannot be computed: the data has no
+vehicle positions. The team prefers a routing service called once and saved, so the demo
+makes no external request (D14), with distance at a fitted speed as the fallback. It is on
+hold by choice: the next steps do not need it, and the fleet simulation does, so it must be
+decided by 20 Dec. Options in `docs/DECISIONS.md`.
 
 ## Next step
 
@@ -95,6 +98,6 @@ harmless on the day the work needs it. Options and trade-offs are in `docs/DECIS
   one correction.
 
 Then publication: the key in Streamlit Secrets behind a password, so the public URL
-cannot spend the budget (to be recorded as D23). Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
+cannot spend the budget (to be recorded as D26). Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
 order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
-not connect". O1 (ETA) is overdue since 10 Dec and blocks the simulation.
+not connect". O1 (ETA) is on hold until 20 Dec and blocks the simulation.
