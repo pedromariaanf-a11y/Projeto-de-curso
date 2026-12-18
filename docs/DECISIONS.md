@@ -430,7 +430,7 @@ found one, and its absence is the gap §4 claims the project fills.
 
 ### D20 — `extract_incident` is a strict tool that writes the draft into the conversation
 
-**Decided** 18 Dec 2026 · working in tests, not yet called by the model · §5.3, §5.5
+**Decided** 18 Dec 2026 · working, called by the real model in the interface · §5.3, §5.5
 
 **Why.** Two API mechanisms make an answer schema-bound, and D6 named the schemas without
 choosing between them: *strict tool use* (`strict: true`: the model's tool **input** is
@@ -469,7 +469,7 @@ JSON outputs are the fallback.
 
 ### D21 — The agent loop: the conversation only grows, and a turn is all or nothing
 
-**Decided** 18 Dec 2026 · working in tests with a fake model, not yet in the interface ·
+**Decided** 18 Dec 2026 · working, in tests and with the real model in the interface ·
 §5.3
 
 **Why.** `agent.py` sends the conversation and the tools, runs each tool the model asks
@@ -508,7 +508,7 @@ it with a scripted fake. That is the only way they can run on CI, which has no A
 
 ### D22 — The assistant answers in the dispatcher's language
 
-**Decided** 18 Dec 2026 · in the system prompt, not yet seen in use · —
+**Decided** 18 Dec 2026 · working, seen in use in Portuguese on 18 Dec · —
 
 **Why.** The data is from San Francisco and the jury is Portuguese. Answering in the
 language the dispatcher writes in serves both: a demonstration in Portuguese reads in
