@@ -4,6 +4,7 @@ Locally they come from a `.env` file; on Streamlit Community Cloud from the
 app's Secrets. To change the model, edit LLM_MODEL below.
 """
 
+import hmac
 import os
 from dataclasses import dataclass
 
@@ -14,8 +15,12 @@ LLM_MODEL = "claude-haiku-5-5"
 
 @dataclass(frozen=True)
 class Settings:
+    """What the application needs to know. Secrets are checked for presence
+    only: their values are never stored here."""
+
     llm_model: str
     has_api_key: bool
+    has_app_password: bool
 
 
 def get_settings() -> Settings:
@@ -27,5 +32,24 @@ def get_settings() -> Settings:
     load_dotenv()
     return Settings(
         llm_model=LLM_MODEL,
-        has_api_key=bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()),
+        has_api_key=_is_set("ANTHROPIC_API_KEY"),
+        has_app_password=_is_set("APP_PASSWORD"),
     )
+
+
+def password_matches(attempt: str) -> bool:
+    """True only if APP_PASSWORD is set and `attempt` equals it (D26).
+
+    An unset password matches nothing, so a deployment that forgot it stays
+    closed rather than open. compare_digest takes the same time however close
+    the attempt is, so the response time reveals nothing about the password.
+    """
+    load_dotenv()
+    expected = os.environ.get("APP_PASSWORD", "").strip()
+    if not expected:
+        return False
+    return hmac.compare_digest(attempt.encode(), expected.encode())
+
+
+def _is_set(name: str) -> bool:
+    return bool(os.environ.get(name, "").strip())

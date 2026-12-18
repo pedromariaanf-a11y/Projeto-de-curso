@@ -596,6 +596,37 @@ dispatched without a confirmation.
 - *Drop the ceiling and offer only the fastest unit* — safe, and the application stops doing
   the one thing the proposal says it is for (D19).
 
+### D26 — The chat opens only with a password, and stays closed without one
+
+**Decided** 18 Dec 2026 · built and checked locally; the Secrets are not yet set · —
+
+**Why.** The API key goes into the deployed app's Secrets, and the app's URL is public, so
+without a gate anyone who finds it can spend the course budget. The app asks for a password
+once per browser session before it draws the chat. Three choices make the gate hold:
+
+- **Closed by default.** The chat opens only when both `ANTHROPIC_API_KEY` and
+  `APP_PASSWORD` are set. A deployment that forgot the password stays closed instead of open
+  to the public, and an unset password matches nothing.
+- **The chat is never drawn.** `st.stop()` ends the script at the gate, so without the
+  password the chat does not exist on the page; it is not merely hidden.
+- **The check lives in `config.py`, not in the interface** (D12), with
+  `hmac.compare_digest`, which takes the same time however close a guess is. Like the key,
+  the password is checked for presence and compared, never stored in the settings.
+
+A test checks that the gate is closed without a password and rejects a wrong one. The
+password reaches evaluators outside Git, with the submission; it is never in the README or
+the repository.
+
+**Alternatives, and why not.**
+- *A private app on Streamlit Community Cloud, viewers invited by email* — every evaluator
+  needs an account and an invitation, and the URL the README must give stops being public.
+- *Signing in with an identity provider (`st.login`)* — an identity provider to configure
+  and defend, for one shared secret.
+- *No password, a cap on messages per session* — a new browser session resets the cap.
+
+**Known limit.** There is no limit on attempts. With a long random password, guessing it is
+not realistic for an academic demonstration; a service with real users would need one.
+
 ---
 
 ## Still open
