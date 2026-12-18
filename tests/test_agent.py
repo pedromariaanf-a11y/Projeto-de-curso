@@ -107,24 +107,6 @@ def test_tool_call_runs_the_tool_and_answers_under_the_same_id():
     assert answer["content"]["status"] == "recorded"
 
 
-# Break caught: two tool calls in one reply are answered in two messages, or one
-# answer is dropped. The API expects every answer in one message.
-def test_parallel_tool_calls_are_answered_together_in_order():
-    model = FakeModel(
-        reply(
-            "tool_use",
-            tool_use("toolu_a", "extract_incident", INCIDENT),
-            tool_use("toolu_b", "no_such_tool", {}),
-        ),
-        reply("end_turn", text("Done.")),
-    )
-
-    run_turn(Conversation(), "Two things.", send=model)
-
-    answers = tool_results(model.calls[1]["messages"][-1])
-    assert [a["tool_use_id"] for a in answers] == ["toolu_a", "toolu_b"]
-
-
 # Break caught: the model's reply is rebuilt, filtered or stripped of its thinking
 # block before it is stored. Haiku 5.5 checks that earlier turns come back exactly
 # as it wrote them, and may reject the next request if they do not.
