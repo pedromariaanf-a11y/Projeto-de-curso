@@ -108,3 +108,19 @@ public URL cannot spend the budget. Until then the deployed chat stays disabled.
 Then tracing (`tracing.py`, Langfuse). The
 order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
 not connect". O1 (ETA) is on hold until 20 Dec and blocks the simulation.
+
+## Later, if time allows
+
+Agreed 18 Dec: a defensible base first, and only then, if there is time, features that make
+the agent richer. In this order:
+
+1. A "what if" tool: applies a dispatch to a copy of the fleet and returns the coverage,
+   without committing anything.
+2. Read tools for questions about the fleet and the zones ("how many units are free in the
+   south?").
+3. Several incidents in one conversation, instead of one draft.
+4. Releasing a unit back to the fleet, so coverage can recover during a demo.
+
+Each new tool updates D8 and `docs/TOOLS.md`. Out of scope whatever the time: demand
+forecasting and relocation (§7.3 of the proposal), and anything where the model ranks units
+or judges severity (D4, D18).
