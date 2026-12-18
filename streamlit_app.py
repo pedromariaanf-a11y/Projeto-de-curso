@@ -6,11 +6,37 @@ This file only renders the page and calls the application layers in
 
 import streamlit as st
 
+from secondsmatter.agent import Conversation, run_turn
 from secondsmatter.config import get_settings
+
+# How each failed turn is worded on screen. The agent has already undone the
+# turn (D21), so the dispatcher can simply send the message again.
+FAILED_TURN_MESSAGES = {
+    "refused": "The assistant declined to answer this message.",
+    "cut_off": "The answer was too long and was cut off.",
+    "too_many_steps": "The assistant took too many steps without answering.",
+    "unexpected_stop": "The assistant stopped unexpectedly.",
+}
 
 st.set_page_config(page_title="SecondsMatter", page_icon="🚑", layout="wide")
 
 settings = get_settings()
+
+
+def start_conversation() -> None:
+    """Forget the current conversation and its draft.
+
+    Streamlit re-runs this whole script on every interaction; st.session_state
+    is what survives between runs, one per browser session. `transcript` holds
+    only what the screen shows (who said it, and the text), so the page never
+    has to read the API's message format, with its thinking and tool blocks.
+    """
+    st.session_state.conversation = Conversation()
+    st.session_state.transcript = []
+
+
+if "conversation" not in st.session_state:
+    start_conversation()
 
 st.title("SecondsMatter")
 st.caption("Decision-support prototype for emergency resource planning and dispatch")
@@ -35,5 +61,52 @@ with st.sidebar:
         st.success("Model credentials configured")
     else:
         st.error("ANTHROPIC_API_KEY is not set (see `.env.example`)")
+    st.button("New conversation", on_click=start_conversation)
 
-st.chat_input("The dispatch assistant is not connected yet.", disabled=True)
+chat_column, draft_column = st.columns([2, 1])
+
+with chat_column:
+    for role, text in st.session_state.transcript:
+        with st.chat_message(role):
+            st.markdown(text)
+
+message = st.chat_input(
+    "Describe an incident (simulated)"
+    if settings.has_api_key
+    else "The assistant needs an API key (see the sidebar).",
+    disabled=not settings.has_api_key,
+)
+
+if message:
+    with chat_column:
+        with st.chat_message("user"):
+            st.markdown(message)
+        with st.chat_message("assistant"):
+            with st.spinner("The assistant is working..."):
+                result = run_turn(st.session_state.conversation, message)
+
+            if result.outcome == "answered":
+                answer = result.text or "_The assistant returned no text._"
+                st.markdown(answer)
+                st.session_state.transcript += [("user", message), ("assistant", answer)]
+            else:
+                reason = result.text or FAILED_TURN_MESSAGES.get(
+                    result.outcome, "The assistant could not answer."
+                )
+                st.error(f"Message not processed. {reason} You can send it again.")
+
+# Drawn after the turn, so it shows what the turn just recorded.
+with draft_column:
+    st.subheader("Incident draft")
+    st.caption("Recorded by the assistant from what you wrote. Nothing has been dispatched.")
+    draft = st.session_state.conversation.state.incident
+    if draft is None:
+        st.write("No incident recorded yet.")
+    else:
+        st.markdown(f"**Call type:** {draft.call_type}")
+        st.markdown(f"**Location:** {draft.location_text}")
+        st.markdown(f"**Summary:** {draft.summary}")
+        if draft.priority is None:
+            st.warning("**Priority:** not stated. The assistant asks for it; it never infers it.")
+        else:
+            st.markdown(f"**Priority:** {draft.priority} (as stated by the dispatcher)")

@@ -16,7 +16,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 
 - **Packaging:** `uv` + Python 3.12, exact pins, `uv.lock` committed.
 - **Config** (`src/secondsmatter/config.py`): the model ID is one line; the API key is checked for presence but never stored.
-- **Interface** (`streamlit_app.py`): AI-interaction disclosure (EU AI Act Art. 50) and the "academic simulation only" warning. Chat input still disabled.
+- **Interface** (`streamlit_app.py`): AI-interaction disclosure (EU AI Act Art. 50) and the "academic simulation only" warning. The chat runs `run_turn()`; the conversation lives in `st.session_state`, with a separate list of what the screen shows; a panel beside it shows the current incident draft, with a missing priority highlighted; a failed turn is reported and can be sent again; "New conversation" starts over. Without an API key the chat is disabled.
 - **Deployed:** https://secondsmatter.streamlit.app/ — every push to `main` redeploys.
 - **Data** (`src/secondsmatter/data.py`, `uv run python -m secondsmatter.data 2025`): downloads one year from DataSF `nuek-vuh3` and builds two local Parquet tables in `data/` (not in Git). 2025 snapshot: **369,089 responses** (one row per unit sent) and **183,325 incidents** (one row per emergency), matching the API's own counts. Of the responses, 124 distinct ambulance units; median 8.2 min dispatch-to-on-scene and 70.2 min busy. Provenance and quality go to `data/sf_ems_2025_info.json`.
 - **Notebooks:** `ipykernel==7.4.0` in its own `notebooks` group, not in `dev`, so a plain `uv sync` (what the deployment runs) leaves the 22-package Jupyter stack out. `notebooks/01_explore_sf_ems_api.ipynb` asks for the kernel **SecondsMatter (uv)**, which points at `.venv`, so notebooks use the project's own package versions. The kernel is registered per machine, so each member runs these two commands once:
@@ -26,8 +26,8 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
   ```
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`). `send(messages, tools)` returns the raw reply so callers check `stop_reason`, and turns SDK failures into `ModelError` (D21). Effort `low`; the system prompt carries the rules of D4, D18 and D22. Verified against the real API with `uv run python -m secondsmatter.llm`.
-- **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Not yet sent to the real API.
-- **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model; not yet in the interface.
+- **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Accepted by the real API on 18 Dec (strict schema included).
+- **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
 - **Tests:** 22, passing with `uv run pytest`, locally and on CI. None calls the API. Trimmed from 28 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12).
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
@@ -38,8 +38,8 @@ one has got.
 
 | Component | Status |
 |---|---|
-| 1. AI integration (structured output) | Started: the `IncidentDraft` strict tool, tested; not yet sent to the real model |
-| 2. Conversational agent | Started: the loop works in tests with a fake model; chat input still disabled |
+| 1. AI integration (structured output) | Working: the `IncidentDraft` strict tool, tested, and filled by the real model in the interface |
+| 2. Conversational agent | Working locally: multi-turn chat with the real model, a correction uses earlier context; the fleet tools it will chain are not built |
 | 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 (the protocol they read is decided: D24) |
 | 4. Documents | Not started; the protocol's origin is decided (D24, written by the team) |
 | 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
@@ -52,7 +52,7 @@ one has got.
 - Ambulance types (`MEDIC`, `BLS`, `PRIVATE`) are an **unverified assumption**; `als_unit` is the observed field.
 - 1,326 of 369,089 responses (0.4%) have impossible negative durations, stored as empty. Quality findings are for 2025 only.
 - The source has no fleet rosters, shifts or vehicle GPS, so unit availability and start positions are **inputs we set** at the start of a scenario, labelled as such wherever they are shown.
-- No API key on the deployed app, so the sidebar says the key is not set. Expected until the agent exists.
+- No API key on the deployed app, so the sidebar says the key is not set and the chat is disabled. Expected until publication (D26).
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
 - **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
@@ -92,12 +92,19 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
   `extract_incident` strict tool (D20), with tests.
 - **A3a — done.** `agent.py`: the loop, tested with a fake model (D21). D8 reworded,
   D22 (answer in the dispatcher's language) added to the prompt.
-- **A3b — next.** The chat input in `streamlit_app.py`, the conversation kept in
-  `st.session_state`, a panel with the current draft, and the first end-to-end run with
-  the real model: one incident with a priority, one without (the assistant must ask),
-  one correction.
+- **A3b — done (18 Dec).** The chat and the draft panel in `streamlit_app.py`. Checked by
+  hand with the real model, all four as expected: an incident with a priority (tool called,
+  draft shown); a correction in the same conversation (draft replaced, so the second turn
+  with earlier thinking is accepted, D21); an incident in Portuguese without a priority
+  (the assistant asks for it and answers in Portuguese, D18 and D22); the answer "Prioridade
+  3" (draft completed). Found: the draft keeps the dispatcher's words, so a Portuguese
+  call type ("Acidente de viação") does not match the dataset's 30 call types
+  ("Traffic Collision"). The protocol's eligibility rules (D9, D24) read the call type, so
+  that mapping is needed when the fleet tools are built.
 
-Then publication: the key in Streamlit Secrets behind a password, so the public URL
-cannot spend the budget (to be recorded as D26). Tracing (`tracing.py`, Langfuse) and the key in Streamlit Secrets follow the slice. The
+**Next — publication (D26).** The key in Streamlit Secrets behind a password, so the
+public URL cannot spend the budget. Until then the deployed chat stays disabled.
+
+Then tracing (`tracing.py`, Langfuse). The
 order is argued in §10.2 of the proposal: the risk worth killing first is "the pieces do
 not connect". O1 (ETA) is on hold until 20 Dec and blocks the simulation.

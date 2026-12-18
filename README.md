@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer, the model access, the first tool and the agent loop work and are tested; the chat is not yet connected in the interface, and the fleet tools, the protocol document and tracing are not built yet.
+**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the deployed chat stays disabled until the key is published behind a password, and the fleet tools, the protocol document and tracing are not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
