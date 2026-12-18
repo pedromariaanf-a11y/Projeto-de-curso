@@ -385,6 +385,46 @@ where the call is.
 **What would change it.** A published source that does state this trade-off. We have not
 found one, and its absence is the gap §4 claims the project fills.
 
+
+### D20 — `extract_incident` is a strict tool that writes the draft into the conversation
+
+**Decided** 18 Dec 2026 · working in tests, not yet called by the model · §5.3, §5.5
+
+**Why.** Two API mechanisms make an answer schema-bound, and D6 named the schemas without
+choosing between them: *strict tool use* (`strict: true`: the model's tool **input** is
+guaranteed to match the schema) and *JSON outputs* (`output_config.format`: the model's
+**reply** is). For the incident draft we chose strict tool use. It keeps one way of calling
+the model in `llm.py`, it is the same machinery every later tool uses, so the second tool
+is a copy of the first, and with `tool_choice: auto` the agent still chooses (D7).
+
+It is a tool and not structured output in disguise because it changes application state:
+it writes the draft into `ConversationState`, which the later tools read. A correction
+from the dispatcher calls it again and the new draft replaces the old one.
+
+The draft has four fields; three are required. `priority` is optional and recorded only
+when the dispatcher states it. When it is missing, the tool result says so and tells the
+model to ask — D18 enforced in code, where a test can check it, and not only in the
+prompt, where nothing can. The schema is written by hand, next to an `IncidentDraft`
+dataclass with the same fields; a test fails if the two drift, and another checks the
+schema against the documented strict-mode rules before the API ever sees it.
+
+**Alternatives, and why not.**
+- *JSON outputs for the extraction* — a guaranteed object with no tool at all, but a second
+  way of calling the model, a reply that cannot also carry prose for the dispatcher, and
+  nothing of the agent loop exercised by the first slice.
+- *Split by role: JSON outputs for answers, strict tools for state* — the tidiest on paper,
+  and it commits the whole design before one slice works. It stays available for
+  `DispatchRecommendation`, the turn's final answer, without a rewrite.
+- *A Pydantic model generating the schema* — fewer lines. But `pydantic` arrives today only
+  as a dependency of `anthropic` and would have to be declared, the generated schema is out
+  of view and needs converting for strict mode, and it is one more library to defend line
+  by line. With four fields the saving does not pay for it.
+- *A fifth field, `units_requested`* — dropped: no planned tool reads it.
+
+**What would change it.** The model not calling the tool when it should, in A3 or in the
+evaluation set (D15). The first fixes are the tool description and the system prompt;
+JSON outputs are the fallback.
+
 ---
 
 ## Still open
