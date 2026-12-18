@@ -1,0 +1,22 @@
+# Runs the test suite on GitHub for every pull request and every push to main (D17).
+# With no second reviewer on most pull requests, this is the independent check that
+# nothing reaches main -- which is graded and deployed -- with a failing test.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      # --locked fails if uv.lock no longer matches pyproject.toml.
+      - run: uv sync --locked
+      # No API key here: the tests never call the model.
+      - run: uv run pytest

@@ -311,6 +311,20 @@ method, not a detail.
   riskiest moment to have, and the deployed application would stop tracking what is
   finished.
 
+**Changed 18 Dec 2026: review by a second member is no longer required; CI runs the tests.**
+In practice one member writes most of the code, so "a second member reads every pull
+request" described a review that was not happening. We keep a branch and a pull request per
+step — `main` stays deployable and each pull request records what changed and why — and the
+author merges. The independent check is now automatic: `.github/workflows/tests.yml` runs
+`uv run pytest` on every pull request and every push to `main`, and a red run is not merged.
+Teammates are still welcome to read a pull request, and should, because any of them can be
+asked about any line at the defence; it is no longer a gate.
+
+- *Keeping the mandatory second reader* — honest only if it happens. A rule written down and
+  not followed is a worse answer at the defence than a smaller rule that is.
+- *Dropping branches and committing to `main`* — saves little, and puts unfinished work on
+  the branch that is graded and deployed.
+
 ### D18 — Priority is an input; the protocol's target time is a constraint, not a weight
 
 **Decided** 6 Dec 2026 · not yet built · §5.3, §5.5
