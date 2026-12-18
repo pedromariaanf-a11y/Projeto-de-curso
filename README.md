@@ -102,6 +102,11 @@ spend the API budget; without the password set, the chat stays closed. The passw
 given to evaluators with the submission, never in this repository. Locally, put the same
 name in `.env`.
 
+Secrets go at the top level, in quotes, with no `[section]` above them: only top-level
+secrets reach the app as environment variables. After changing the API key, reboot the app
+(Manage app -> Reboot app): the API client is built once per process and keeps the key it
+started with.
+
 ## Credits
 
 None yet.

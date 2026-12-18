@@ -17,7 +17,7 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 - **Packaging:** `uv` + Python 3.12, exact pins, `uv.lock` committed.
 - **Config** (`src/secondsmatter/config.py`): the model ID is one line; the API key is checked for presence but never stored.
 - **Interface** (`streamlit_app.py`): AI-interaction disclosure (EU AI Act Art. 50) and the "academic simulation only" warning. The chat runs `run_turn()`; the conversation lives in `st.session_state`, with a separate list of what the screen shows; a panel beside it shows the current incident draft, with a missing priority highlighted; a failed turn is reported and can be sent again; "New conversation" starts over. The chat opens only with the password, and stays closed when the key or the password is not set (D26).
-- **Deployed:** https://secondsmatter.streamlit.app/ — every push to `main` redeploys.
+- **Deployed:** https://secondsmatter.streamlit.app/ — every push to `main` redeploys. The chat answers there behind the password (D26).
 - **Data** (`src/secondsmatter/data.py`, `uv run python -m secondsmatter.data 2025`): downloads one year from DataSF `nuek-vuh3` and builds two local Parquet tables in `data/` (not in Git). 2025 snapshot: **369,089 responses** (one row per unit sent) and **183,325 incidents** (one row per emergency), matching the API's own counts. Of the responses, 124 distinct ambulance units; median 8.2 min dispatch-to-on-scene and 70.2 min busy. Provenance and quality go to `data/sf_ems_2025_info.json`.
 - **Notebooks:** `ipykernel==7.4.0` in its own `notebooks` group, not in `dev`, so a plain `uv sync` (what the deployment runs) leaves the 22-package Jupyter stack out. `notebooks/01_explore_sf_ems_api.ipynb` asks for the kernel **SecondsMatter (uv)**, which points at `.venv`, so notebooks use the project's own package versions. The kernel is registered per machine, so each member runs these two commands once:
   ```
@@ -52,7 +52,8 @@ one has got.
 - Ambulance types (`MEDIC`, `BLS`, `PRIVATE`) are an **unverified assumption**; `als_unit` is the observed field.
 - 1,326 of 369,089 responses (0.4%) have impossible negative durations, stored as empty. Quality findings are for 2025 only.
 - The source has no fleet rosters, shifts or vehicle GPS, so unit availability and start positions are **inputs we set** at the start of a scenario, labelled as such wherever they are shown.
-- The deployed app has neither the key nor `APP_PASSWORD` in its Secrets yet, so its chat stays closed. Pasting both into App settings -> Secrets is the team's step (D26); the password reaches the evaluators with the submission, never through Git.
+- The password reaches the evaluators with the submission, never through Git (D26). There is no limit on attempts.
+- `llm.py` builds the API client once per process, so after changing the key in the Secrets the app must be rebooted (Manage app -> Reboot app), or it keeps the old key.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
 - **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
@@ -104,8 +105,8 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
 
 - **Publication (D26) — built 18 Dec.** The password gate, checked locally: without
   `APP_PASSWORD` the chat is closed; a wrong password is rejected; the right one opens the
-  chat; reloading the page asks again. What is left is the team's: the key and the password
-  in the deployed app's Secrets.
+  chat; reloading the page asks again. **Live since 18 Dec:** the key and the password are
+  in the deployed app's Secrets, and the public app answers behind the password.
 
 **Next — tracing** (`tracing.py`, Langfuse).
 
@@ -115,7 +116,7 @@ reads.
 
 | Days | Step | Why here |
 |---|---|---|
-| 19 Dec | Publication (D26): the key behind a password | Half a day; the public demo works |
+| 18 Dec | Publication (D26): the key behind a password — **done** | The public demo works |
 | 19–20 Dec | Tracing (`tracing.py`, Langfuse) | On before the fleet tools, so the failures found while building them are traced (component 6) |
 | 20 Dec | Decide O1; the D23 tables and the travel-time table (one day at most) | Everything the simulation reads |
 | 21–24 Dec | Simulated fleet, fleet tools, protocol document (D24) and `protocol.py`, `DispatchRecommendation` | The core of the project, about four days |

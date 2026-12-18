@@ -598,7 +598,7 @@ dispatched without a confirmation.
 
 ### D26 — The chat opens only with a password, and stays closed without one
 
-**Decided** 18 Dec 2026 · built and checked locally; the Secrets are not yet set · —
+**Decided** 18 Dec 2026 · working, live on the deployed app since 18 Dec · —
 
 **Why.** The API key goes into the deployed app's Secrets, and the app's URL is public, so
 without a gate anyone who finds it can spend the course budget. The app asks for a password
