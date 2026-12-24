@@ -279,7 +279,8 @@ was new and the modules of `src/` were old, also after a reboot. Our explanation
 installs our package as a copy and refreshes it only when the dependencies change, which that
 merge did not do. We cannot see inside the server, but running the new page against an old
 copy gives exactly the same error at the same line. `streamlit_app.py` now puts the
-repository's `src/` first, so the page and the modules always come from the same commit.
+repository's `src/` first, so the page and the modules always come from the same commit. With
+that change the public app worked again the same day.
 Raising the package version on every merge would also work, until somebody forgets.
 
 **What would change it.** The six components finished early with time to spare. The layer
