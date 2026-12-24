@@ -43,6 +43,24 @@ on a border can differ from the neighborhood the dispatch data gives it. The dat
 under the Public Domain Dedication and License, except that `jfxm-zeee` states no licence of
 its own; DataSF's terms apply that licence unless a page says otherwise.
 
+## The table of zones
+
+`data/sf_zones.csv` has one row for each of the 41 neighborhoods. It is in Git and is built by
+the command above, together with the local tables.
+
+| Column | What it is |
+|---|---|
+| `latitude`, `longitude` | Average position of its incidents: the centre used for coverage |
+| `incidents` | Incidents of 2025 that received an ambulance (131,556 in total) |
+| `median_minutes_to_scene` | From the first ambulance sent to the first one that arrived |
+
+Only incidents with an ambulance count, because the others (mostly alarms) use none. In the
+source a missing neighborhood is the text `None`; those incidents are left out.
+
+The same command prints the travel time formula and its error (D27). The numbers are copied by
+hand into `TRAVEL_TIME` in `src/secondsmatter/eta.py`, because the application does not have the
+2025 tables.
+
 ## The trap: rows are unit responses, not incidents
 
 Each row is **one unit sent to an emergency**, so several rows can describe the same

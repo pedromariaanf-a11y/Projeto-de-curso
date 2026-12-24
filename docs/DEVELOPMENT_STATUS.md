@@ -30,7 +30,9 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 - **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most eight rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
 - **Tracing** (`src/secondsmatter/tracing.py`, `langfuse==5.1.0`): one trace per message, with a step for each model request and tool call (D10). Checked 24 Dec with the real model and the real page, traces kept in memory: two model calls and one tool call under one root, each counted once. The first trace reached Langfuse the same day, from a local run, and then from the deployed app: labelled `production`, with the steps, tokens and outcome and none of the words (trace `25636eb8…`).
 - **Location search** (`src/secondsmatter/places.py`, `find_location` in `tools.py`, `data/sf_places.csv`): the assistant searches the city's list of 17,674 places from what the caller said, records the match with its neighborhood, or asks (D28, D29). Measured 24 Dec with the real model on 90 messy descriptions: 87 right, 2 asked, 1 wrong; about 4 seconds per message. Those sentences were written by a model: the team should write its own (5 each) before the evaluation set. Not yet on the deployed app.
-- **Tests:** 37, passing with `uv run pytest`. None calls the API or sends a trace (`tests/conftest.py`). The four for tracing guard component 6 and the privacy setting of D10. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
+- **Arrival time** (`src/secondsmatter/eta.py`): `arrival_minutes(ambulance, place, priority)`, a fixed part plus minutes per km, measured for each priority by `data.py`. Typical error on months it never saw: 1.2 min for priority 3, 3.1 for priority 2 (D27). The assumption behind it is tested in `notebooks/02_travel_time_checks.ipynb`. The assistant does not use it yet.
+- **Zone table** (`make_zones` in `data.py`, `data/sf_zones.csv`, in Git): 41 neighborhoods with their centre, 131,556 incidents with an ambulance, and the median minutes to the scene (D23).
+- **Tests:** 41, passing with `uv run pytest`. None calls the API or sends a trace (`tests/conftest.py`). The four for tracing guard component 6 and the privacy setting of D10. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
@@ -112,8 +114,12 @@ ceiling of D19 is 2 minutes, provisional until measured). None of them is built 
   the arrival time needs. Every place has coordinates, so that the arrival time can use
   the exact position.
 
-**Next — the arrival time (D27) and the zone table (D23).** The function receives the ambulance
-and the place of the incident, so that a navigation service can replace the formula later.
+- **Arrival time and zone table (D27, D23) — built 24 Dec.** The function receives the ambulance
+  and the place of the incident, so that a navigation service can replace the formula later.
+
+**Next — the simulated fleet.** Which ambulances exist, where they start and which are free, and
+the two coverage indicators (D3) computed from them. The fleet table still has to be put in Git
+(D23).
 
 **The plan to the deadline (agreed 18 Dec).** The slice proved that the pieces connect, the
 risk §10.2 of the proposal put first; what is left is ordered so that each step has what it

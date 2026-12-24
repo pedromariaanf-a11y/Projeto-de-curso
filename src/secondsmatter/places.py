@@ -19,11 +19,10 @@ from dataclasses import dataclass, replace
 from difflib import SequenceMatcher, get_close_matches
 from functools import lru_cache
 from itertools import groupby
-from math import cos, hypot, radians
 
 import requests
 
-from secondsmatter.data import DATA_DIR
+from secondsmatter.data import DATA_DIR, kilometres
 
 PLACES_FILE = DATA_DIR / "sf_places.csv"
 FIELDS = [
@@ -63,13 +62,6 @@ class Place:
     latitude: float
     longitude: float
     exact: bool = True
-
-
-def kilometres(lat_a: float, lon_a: float, lat_b: float, lon_b: float) -> float:
-    """Straight-line distance. A degree of latitude is 111.2 km everywhere; a degree of
-    longitude shrinks towards the poles, by the cosine of the latitude."""
-    east_west = (lon_b - lon_a) * 111.2 * cos(radians((lat_a + lat_b) / 2))
-    return hypot((lat_b - lat_a) * 111.2, east_west)
 
 
 # --- Searching ---------------------------------------------------------------

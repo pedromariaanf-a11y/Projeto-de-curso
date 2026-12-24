@@ -1,6 +1,14 @@
 import pandas as pd
+import pytest
 
-from secondsmatter.data import COLUMNS, make_fleet, make_tables
+from secondsmatter.data import (
+    COLUMNS,
+    fit_travel_time,
+    known_start_trips,
+    make_fleet,
+    make_tables,
+    make_zones,
+)
 
 POINT = '{"type": "Point", "coordinates": [-122.4, 37.7]}'
 
@@ -81,3 +89,46 @@ def test_make_fleet():
     assert m1["last_seen"] == pd.Timestamp("2025-03-01")
     assert m1["median_minutes_to_on_scene"] == 8
     assert m1["median_minutes_busy"] == 50            # the empty value is skipped
+
+
+def test_zones_count_incidents_not_ambulances():
+    """Incident 1 got two ambulances and counts once; incident 3, an alarm, got none."""
+    raw = pd.DataFrame([
+        row("1", "1", "MEDIC", t("10:00"), t("10:08"), t("10:50")),
+        row("1", "2", "BLS", t("10:01"), t("10:06"), t("10:30")),  # sent later, arrived first
+        row("2", "1", "MEDIC", t("11:00"), t("11:10"), t("11:50")),
+        row("3", "1", "ENGINE", t("12:00"), t("12:04"), t("12:20")),
+    ]).assign(neighborhoods_analysis_boundaries="Mission")
+    incidents, responses, _ = make_tables(raw)
+
+    zones = make_zones(incidents, responses).set_index("neighborhood")
+
+    assert zones.loc["Mission", "incidents"] == 2
+    assert zones.loc["Mission", "median_minutes_to_scene"] == 8  # of 6 and 10
+
+
+def test_travel_time_uses_only_trips_with_a_known_start():
+    """Trips invented with 3 min + 1.5 min per km; the ones that must be left out take 59."""
+    rows = []
+
+    def unit(name, km, minutes, free=1, transport=None):
+        """A unit freed at a scene at 10:10 and sent, `free` minutes later, `km` north."""
+        first, second = pd.Timestamp("2025-01-01 10:00"), pd.Timestamp("2025-01-01 10:10")
+        sent = second + pd.Timedelta(minutes=free)
+        shared = {"unit_id": name, "is_ambulance": True, "final_priority": "3", "longitude": -122.4}
+        rows.append({**shared, "incident_number": f"{name}-a", "latitude": 37.7,
+                     "dispatch_dttm": first, "on_scene_dttm": first, "transport_dttm": transport,
+                     "available_dttm": second, "minutes_to_on_scene": 5})
+        rows.append({**shared, "incident_number": f"{name}-b", "latitude": 37.7 + km / 111.2,
+                     "dispatch_dttm": sent, "on_scene_dttm": sent, "transport_dttm": None,
+                     "available_dttm": sent, "minutes_to_on_scene": minutes})
+
+    for km in (1, 2, 3, 4, 5):
+        unit(f"U{km}", km, 3 + 1.5 * km)
+    unit("waited", 1, 59, free=30)  # free for half an hour: it may have moved
+    unit("hospital", 1, 59, transport=pd.Timestamp("2025-01-01 10:05"))  # it left the scene
+
+    trips = known_start_trips(pd.DataFrame(rows).astype({"transport_dttm": "datetime64[ns]"}))
+
+    assert len(trips) == 5
+    assert fit_travel_time(trips) == pytest.approx((3, 1.5), abs=0.02)

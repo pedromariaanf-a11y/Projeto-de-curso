@@ -9,6 +9,7 @@ gives them.
 import json
 import sys
 from datetime import datetime, timezone
+from math import cos, hypot, radians
 from pathlib import Path
 
 import pandas as pd
@@ -33,6 +34,21 @@ TIME_COLUMNS = [c for c in COLUMNS if c.endswith("_dttm")]
 
 # ASSUMPTION (not verified): the unit types we treat as dispatchable ambulances.
 AMBULANCE_TYPES = ("MEDIC", "BLS", "PRIVATE")
+
+# The data has no vehicle positions. A trip is used to measure travel time only when its
+# start can be inferred: the unit was freed at a scene and sent again almost at once (D27).
+MAX_MINUTES_FREE = 3
+# After a long stay the time the unit was marked free is less reliable, so those are left out.
+MAX_MINUTES_AT_SCENE = 20
+# The formula is measured on trips before this month and tested on the rest of the year.
+TEST_FROM_MONTH = 10
+
+
+def kilometres(lat_a: float, lon_a: float, lat_b: float, lon_b: float) -> float:
+    """Straight-line distance. A degree of latitude is 111.2 km everywhere; a degree of
+    longitude shrinks towards the poles, by the cosine of the latitude."""
+    east_west = (lon_b - lon_a) * 111.2 * cos(radians((lat_a + lat_b) / 2))
+    return hypot((lat_b - lat_a) * 111.2, east_west)
 
 
 def _get(session, params: dict) -> list[dict]:
@@ -202,8 +218,119 @@ def make_fleet(responses: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def make_zones(incidents: pd.DataFrame, responses: pd.DataFrame) -> pd.DataFrame:
+    """One row per neighborhood: its centre, its demand and how long the first ambulance took.
+
+    Only incidents that received an ambulance count. Most others are alarms, answered by
+    fire engines alone, and they use no ambulance.
+    """
+    demand = incidents[
+        (incidents["ambulances_sent"] > 0)
+        & incidents["neighborhood"].notna()
+        & (incidents["neighborhood"] != "None")  # the source writes a missing one as text
+    ]
+    zones = demand.groupby("neighborhood").agg(
+        latitude=("latitude", "mean"),
+        longitude=("longitude", "mean"),
+        incidents=("incident_number", "size"),
+    )
+
+    # From the first ambulance sent to the first one that arrived, for each incident.
+    ambulances = responses[responses["is_ambulance"]].groupby("incident_number")
+    first_minutes = (
+        ambulances["on_scene_dttm"].min() - ambulances["dispatch_dttm"].min()
+    ).dt.total_seconds() / 60
+    minutes = demand["incident_number"].map(first_minutes)
+    zones["median_minutes_to_scene"] = (
+        minutes[minutes >= 0].groupby(demand["neighborhood"]).median()
+    )
+    return zones.round({"latitude": 5, "longitude": 5, "median_minutes_to_scene": 1}).reset_index()
+
+
+def known_start_trips(
+    responses: pd.DataFrame,
+    max_free: float = MAX_MINUTES_FREE,
+    max_at_scene: float = MAX_MINUTES_AT_SCENE,
+) -> pd.DataFrame:
+    """Ambulance trips whose start can be inferred, with their distance and minutes.
+
+    A trip starts at the scene of the unit's previous incident when it took nobody to
+    hospital, stayed there a short time and was sent again almost at once. This is an
+    inference, not a recorded position; `notebooks/02_travel_time_checks.ipynb` tests it
+    by changing the two limits. Rows keep the index they have in `responses`.
+    """
+    trips = responses[responses["is_ambulance"]].sort_values(["unit_id", "dispatch_dttm"])
+    # The row above, for the same unit, is what that unit did before.
+    before = trips.groupby("unit_id")[[
+        "incident_number", "on_scene_dttm", "transport_dttm", "available_dttm",
+        "latitude", "longitude",
+    ]].shift()
+    minutes_at_scene = (
+        before["available_dttm"] - before["on_scene_dttm"]
+    ).dt.total_seconds() / 60
+    minutes_free = (trips["dispatch_dttm"] - before["available_dttm"]).dt.total_seconds() / 60
+
+    trips = trips.assign(start_latitude=before["latitude"], start_longitude=before["longitude"])
+    trips = trips[
+        before["transport_dttm"].isna()
+        & (minutes_at_scene >= 0) & (minutes_at_scene < max_at_scene)
+        & (minutes_free >= 0) & (minutes_free < max_free)
+        & (trips["incident_number"] != before["incident_number"])
+        & (trips["minutes_to_on_scene"] > 0) & (trips["minutes_to_on_scene"] <= 60)
+    ].dropna(subset=["start_latitude", "latitude"])
+
+    points = trips[["start_latitude", "start_longitude", "latitude", "longitude"]]
+    return pd.DataFrame({
+        "dispatch_dttm": trips["dispatch_dttm"],
+        "priority": trips["final_priority"],
+        "km": [kilometres(*point) for point in points.itertuples(index=False)],
+        "minutes": trips["minutes_to_on_scene"],
+        "minutes_free": minutes_free[trips.index],
+        "minutes_at_scene": minutes_at_scene[trips.index],
+    })
+
+
+def fit_travel_time(trips: pd.DataFrame) -> tuple[float, float]:
+    """The line that best follows the trips: (fixed minutes, minutes per kilometre).
+
+    It tries every slope from 0 to 6 in steps of 0.01. For each one the best fixed part is
+    the median of what is left, and the slope with the smallest total error wins. Errors are
+    not squared, so a few very slow trips cannot pull the line.
+    """
+    best = None
+    for step in range(601):
+        per_km = step / 100
+        left = trips["minutes"] - per_km * trips["km"]
+        fixed = left.median()
+        error = (left - fixed).abs().sum()
+        if best is None or error < best[0]:
+            best = error, float(fixed), per_km
+    return best[1], best[2]
+
+
+def measure_travel_time(trips: pd.DataFrame) -> dict:
+    """For each priority, the line measured on January to September, and its typical
+    (median) error on October to December, which it never saw."""
+    result = {}
+    for priority, group in trips.groupby("priority"):
+        is_test = group["dispatch_dttm"].dt.month >= TEST_FROM_MONTH
+        known, unseen = group[~is_test], group[is_test]
+        fixed, per_km = fit_travel_time(known)
+        error = (unseen["minutes"] - (fixed + per_km * unseen["km"])).abs()
+        result[priority] = {
+            "fixed_minutes": round(fixed, 2),
+            "minutes_per_km": per_km,
+            "trips": len(known),
+            "test_trips": len(unseen),
+            "test_typical_error": round(float(error.median()), 2),
+        }
+    return result
+
+
 def build_tables(year: int, data_dir: Path = DATA_DIR) -> dict:
-    """Raw file -> incidents, responses and fleet Parquet files; quality saved in the info file."""
+    """Raw file -> incidents, responses and fleet Parquet files, and the zone table as CSV.
+
+    The quality counts and the travel time are saved in the info file and returned."""
     raw_path = data_dir / f"sf_ems_{year}_raw.parquet"
     if not raw_path.exists():
         raise FileNotFoundError(f"{raw_path} not found; download the data first")
@@ -212,12 +339,17 @@ def build_tables(year: int, data_dir: Path = DATA_DIR) -> dict:
     incidents.to_parquet(data_dir / f"incidents_{year}.parquet", index=False)
     responses.to_parquet(data_dir / f"responses_{year}.parquet", index=False)
     make_fleet(responses).to_parquet(data_dir / f"fleet_{year}.parquet", index=False)
+    make_zones(incidents, responses).to_csv(
+        data_dir / "sf_zones.csv", index=False, lineterminator="\n"
+    )
+    travel_time = measure_travel_time(known_start_trips(responses))
 
     info_path = data_dir / f"sf_ems_{year}_info.json"
     info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
     info["quality"] = quality
+    info["travel_time"] = travel_time
     info_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
-    return quality
+    return {"quality": quality, "travel_time": travel_time}
 
 
 def main() -> None:
