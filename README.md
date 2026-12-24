@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the chat opens only with a password, and the fleet tools, the protocol document and tracing are not built yet.
+**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the chat opens only with a password, and the fleet tools and the protocol document are not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
@@ -19,7 +19,7 @@ Requirements: [uv](https://docs.astral.sh/uv/). It installs Python 3.12 automati
 git clone https://github.com/pedromariaanf-a11y/Projeto-de-curso.git
 cd Projeto-de-curso
 uv sync
-cp .env.example .env   # then fill in ANTHROPIC_API_KEY
+cp .env.example .env   # then fill in ANTHROPIC_API_KEY and APP_PASSWORD (any password you choose)
 ```
 
 **About the environment.** `uv sync` creates `.venv/`, a private Python 3.12 with the exact
@@ -50,6 +50,7 @@ uv run pytest
 | `src/secondsmatter/schemas.py` | The `IncidentDraft` schema the model's tool input must match |
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
+| `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response and fleet tables |
 | `tests/` | Automated tests, no API calls (run on CI for every push and pull request) |
 | `docs/DEVELOPMENT_STATUS.md` | What is done, what is missing, next step |
@@ -107,6 +108,20 @@ secrets reach the app as environment variables. After changing the API key, rebo
 (Manage app -> Reboot app): the API client is built once per process and keeps the key it
 started with.
 
+## Tracing
+
+Each message to the assistant is one trace in [Langfuse](https://langfuse.com) Cloud EU, with
+a step for every model request and tool call: the model, the time, the tokens, any failure,
+how the turn ended and a random conversation id. Tracing is on when `LANGFUSE_PUBLIC_KEY` and
+`LANGFUSE_SECRET_KEY` are both set, and off otherwise; the application works either way.
+
+What people write and what the model answers are recorded only with `TRACE_CONTENT=true`,
+which we use on our own machines with made-up incidents. On the deployed app it is `false`
+and `LANGFUSE_TRACING_ENVIRONMENT` is `production`. Langfuse's free plan shows the last 30
+days of traces but does not delete older ones, so we delete the Langfuse project by hand
+after the defence.
+
 ## Credits
 
-None yet.
+`src/secondsmatter/tracing.py` and `tests/conftest.py` follow the pattern of the course's
+[expense-agent](https://github.com/mb-cardoso/expense-agent) example (MIT).

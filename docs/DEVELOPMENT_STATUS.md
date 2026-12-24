@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-18. Update this file whenever a step is finished._
+_Last updated: 2026-12-24. Update this file whenever a step is finished._
 
 This file records what is done, what is open and what comes next — the moving state only.
 The fixed rules live elsewhere and are not repeated here: course requirements and deadlines
@@ -28,7 +28,8 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 - **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`). `send(messages, tools)` returns the raw reply so callers check `stop_reason`, and turns SDK failures into `ModelError` (D21). Effort `low`; the system prompt carries the rules of D4, D18 and D22. Verified against the real API with `uv run python -m secondsmatter.llm`.
 - **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Accepted by the real API on 18 Dec (strict schema included).
 - **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
-- **Tests:** 23, passing with `uv run pytest`, locally and on CI. None calls the API. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
+- **Tracing** (`src/secondsmatter/tracing.py`, `langfuse==5.1.0`): one trace per message, with a step for each model request and tool call (D10). Checked 24 Dec with the real model and the real page, traces kept in memory: two model calls and one tool call under one root, each counted once. The first trace reached Langfuse the same day, from a local run. The deployed app sends none until its Secrets hold the keys.
+- **Tests:** 27, passing with `uv run pytest`. None calls the API or sends a trace (`tests/conftest.py`). The four for tracing guard component 6 and the privacy setting of D10. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
@@ -43,7 +44,7 @@ one has got.
 | 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 (the protocol they read is decided: D24) |
 | 4. Documents | Not started; the protocol's origin is decided (D24, written by the team) |
 | 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
-| 6. Tracing | Not started: Langfuse account not created |
+| 6. Tracing | Working locally, traces seen in Langfuse; the deployed app still needs the keys in its Secrets and a first trace |
 | Evaluation set (10–20 cases) | Decided: 12 cases, built 23–27 Dec (D15) |
 | `docs/ARCHITECTURE.md` | Not started: 28–31 Dec |
 
@@ -56,7 +57,7 @@ one has got.
 - `llm.py` builds the API client once per process, so after changing the key in the Secrets the app must be rebooted (Manage app -> Reboot app), or it keeps the old key.
 - `LLM_MODEL` is `claude-haiku-5-5`, chosen on cost (D5). Whether the smallest model of its generation picks the right tools is **unmeasured** until the evaluation set exists; changing it is one line in `config.py`.
 - Feedback on the Week 3 proposal was given in person at the end of a class, with nothing specific to change. Section 3 answers the two questions that proposal ended with, which is the form the feedback took.
-- **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10). The names go into `.env.example` when `tracing.py` is written.
+- **Tracing settings, from the handbook and the Week 10 class:** `LANGFUSE_TRACING_ENVIRONMENT` is `production` on the deployed app and `development` locally; `TRACE_CONTENT` is `false` in production and `true` locally, so deployed traces carry the steps, tokens and outcome but not the words (D10).
 - **Git from 6 Dec 2026: one branch per step, merged into `main` through a pull request; CI runs the tests on every one, and the author merges** (D17, changed 18 Dec). A change to docs or tests only goes straight to `main` once the tests pass locally; application code keeps its branch. `main` stays runnable, every push to it redeploys, and nothing is left on a branch at a deadline, because work outside the default branch is not part of a submission.
 - `notebooks/01_explore_sf_ems_api.ipynb` is kept only as a record of the first exploration; its logic now lives in `data.py`. Opening it without the two commands above gives a missing-kernel warning.
 
@@ -108,7 +109,12 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
   chat; reloading the page asks again. **Live since 18 Dec:** the key and the password are
   in the deployed app's Secrets, and the public app answers behind the password.
 
-**Next — tracing** (`tracing.py`, Langfuse).
+- **Tracing (D10) — built 24 Dec**, four days behind the plan below. Left: put the
+  keys in the deployed app's Secrets and see one trace from it.
+  Found while checking it: after recording an incident the assistant offers to propose a
+  unit, which no tool can do yet. Look again once the fleet tools exist.
+
+**Next — decide O1, and how an incident gets its zone**, which the fleet simulation needs.
 
 **The plan to the deadline (agreed 18 Dec).** The slice proved that the pieces connect, the
 risk §10.2 of the proposal put first; what is left is ordered so that each step has what it
