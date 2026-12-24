@@ -47,7 +47,7 @@ one has got.
 | 3. Tools + `docs/TOOLS.md` | Started: `find_location` and `extract_incident`, documented; the four fleet tools are next (D24, D27) |
 | 4. Documents | Not started; the protocol's origin is decided (D24, written by the team) |
 | 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
-| 6. Tracing | Working, locally and on the deployed app. Left: the trace of a failure we found, and what we changed because of it |
+| 6. Tracing | Working, locally and on the deployed app. The trace of a failure we found, and the one after the fix, are in D29 |
 | Evaluation set (10–20 cases) | Decided: 12 cases, built 23–27 Dec (D15) |
 | `docs/ARCHITECTURE.md` | Not started: 28–31 Dec |
 

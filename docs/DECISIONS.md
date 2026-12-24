@@ -807,6 +807,17 @@ accepted it. The search now always returns the street with the other ending too,
 is told to use one only if the dispatcher wrote the ending.
 Afterwards it asked in 48 of 48, five of them with an ending the model had added.
 
+Both sides can be opened in Langfuse, recorded the same evening with the same sentence. In both
+the model searched for "24th Street", which nobody had said:
+
+| Trace | Code | What `find_location` returned | What the assistant did |
+|---|---|---|---|
+| `f272ad6a…`, environment `failure-before` | commit `46c435f` | 24TH ST only | Recorded it without asking |
+| `983809fe…`, environment `failure-after` | the fixed code | 24TH ST and 24TH AVE | Asked which one |
+
+The first is a repetition: tracing was off in the test that found the failure, so the old code
+was run again until it failed (within 6 tries).
+
 **Alternatives, and why not.**
 - *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person
   to do what the software can.
