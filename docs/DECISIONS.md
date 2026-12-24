@@ -550,7 +550,7 @@ it does not vary from one answer to the next.
 
 ### D23 — Two small summary tables are committed to Git
 
-**Decided** 18 Dec 2026 · was O3 · not yet built · §6.3
+**Decided** 18 Dec 2026 · was O3 · zone table built, fleet table not yet in Git · §6.3
 
 **Why.** `data/` is not in Git (D14), so the deployed application has no data to read. Two
 summaries, built by `data.py` from the 2025 snapshot, are committed as a documented exception
@@ -560,6 +560,8 @@ to that rule:
 - **a zone table** — one row per neighborhood (41; station areas until D28): its centre, computed from the
   coordinates of its incidents; its number of incidents, which is the demand that the
   coverage indicator weighs (D3); and the median minutes to the scene of the first ambulance.
+  Only incidents that received an ambulance count: 131,556 of the 183,282 with a neighborhood.
+  Most others are alarms, answered by fire engines alone, and use no ambulance.
 
 Together they are a few kilobytes, and they are everything the ETA and the two indicators
 need. They are written as CSV, so a change to them can be read in a diff. Where in the
@@ -567,7 +569,7 @@ repository they live is settled when the code that writes them exists.
 
 **Changed 24 Dec 2026: a third file, and the place for all of them.** `data/sf_places.csv`
 (17,674 rows, 1.3 MB) is the list that `find_location` searches (D29). The committed files
-stay in `data/`, each one named as an exception in `.gitignore`.
+stay in `data/` (the zone table is `sf_zones.csv`), each one named as an exception in `.gitignore`.
 
 **Alternatives, and why not.**
 - *Build the snapshot at first run on the deployed app* — keeps Git clean, and makes the
@@ -657,15 +659,50 @@ not realistic for an academic demonstration; a service with real users would nee
 
 ### D27 — The arrival time is a formula measured from our own data
 
-**Decided** 24 Dec 2026 · was O1 · not yet built · §5.5, §10.3
+**Decided** 24 Dec 2026 · was O1 · in the code (`eta.py`), not used by the assistant yet · §5.5, §10.3
 
-**Why.** Travel minutes = a fixed part + minutes per kilometre in a straight line. The
-objection to this option was that nothing in the data supports the speed, because the data
-has no vehicle positions. On 24 Dec we found trips where the start *can* be inferred: an
-ambulance freed at a scene without transporting anyone, and sent again within 3 minutes,
-starts from that scene. 2025 has 3,148 of them. A first fit gives about **3.6 min + 1.6 min
-per km**. On trips kept out of the fit its typical (median) error is 2.2 min, against 3.3
-min for always guessing the median. The numbers are fitted again by the code that ships.
+**Why.** Travel minutes = a fixed part + minutes per kilometre in a straight line, like the
+price of a taxi. The objection to this option was that nothing in the data supports the speed,
+because the data has no vehicle positions. We found trips where the start can be *inferred*:
+the ambulance took nobody to hospital, was at the scene for less than 20 minutes, and was sent
+again less than 3 minutes after it was free. 2025 has 1,755 of them.
+
+**One formula for each priority.** Trips of priority 2 are much slower. A single formula was
+2.7 min too short for them and 0.9 min too long for priority 3. The dispatcher states the
+priority (D18); we do not know what the codes mean, only how fast those trips were.
+
+| Priority | Formula | At 2 km | Typical error | Trips measured / tested |
+|---|---|---|---|---|
+| 3 | 2.64 min + 1.44 per km | 5.5 min | 1.2 min | 741 / 261 |
+| 2 | 5.96 min + 2.30 per km | 10.6 min | 3.1 min | 571 / 182 |
+
+Measured on January to September and tested on October to December, which it never saw. Over
+all test trips the typical (median) error is 1.8 min, against 2.0 with a single formula and 2.6
+for always guessing the usual time of that priority. The line is the one with the smallest
+total error, not squared, so a few very slow trips cannot pull it.
+
+**Is the start really the scene?** A fair doubt, raised by the team: a unit may leave before it
+reports that it is free. No record proves it either way, so we tested it
+(`notebooks/02_travel_time_checks.ipynb`; the comparisons use the whole year):
+
+- *The link between distance and time fades as the unit has been free for longer.* For priority
+  3 it is 0.71 under 30 seconds, 0.62 at 1–3 minutes and 0.27 at 10–30 minutes (1 is perfect).
+  So units are near the scene at first and then move away: hence the limit of 3 minutes.
+- *After 40 minutes at the scene, trips are slower and the link weaker*, which is the delay we
+  feared. Hence the limit of 20 minutes, which was added because of this doubt.
+- *A stricter rule hardly changes the result*, which matters most:
+
+| Rule | Trips | Priority 3 at 2 km | Priority 2 at 2 km |
+|---|---|---|---|
+| Free under 3 min | 3,210 | 5.8 min | 10.9 min |
+| **Free under 3 min, at the scene under 20** | **1,755** | **5.6 min** | **10.5 min** |
+| Free under 1 min, at the scene under 20 | 641 | 5.5 min | 10.3 min |
+
+- *Fire engines give almost the same speed.* An engine has a fixed station, so its start is
+  inferred in a different way (free for over an hour). For priority 3, 50,639 trips give 1.60
+  min per km, against 1.46 for ambulances. **This does not confirm priority 2**, where engines
+  are faster (7.5 min at 2 km against 10.5), nor long distances (95% of their trips are under
+  1.6 km).
 
 **What the function receives (24 Dec).** The ambulance and the place of the incident, not two
 neighborhoods. A navigation service needs exact positions, so with this signature the formula
@@ -674,8 +711,11 @@ more precise today: the distance runs to the incident and not to the centre of i
 list of places therefore stores coordinates (D29). When only a neighborhood is known, and for
 the coverage indicators, which look at whole zones, the place is the centre of the zone.
 
-**Known limits.** It ignores hills, one-way streets and traffic. The trips it is fitted on
-are not a random sample: they are short gaps after a call with no transport.
+**Known limits.** It ignores hills, one-way streets and traffic, so it is always shown as an
+estimate. The trips it is measured on are not a random sample: they are short gaps after a call
+with no transport. The typical error for priority 2 is larger than the ceiling of 2 minutes
+(D25), so a difference of a minute or two between units is not certain. When two units are
+compared for the same incident the fixed part is the same, and only the distance decides.
 
 **Alternatives, and why not.**
 - *A routing service, called once and saved* — more realistic roads, still a car and not an
@@ -683,6 +723,8 @@ are not a random sample: they are short gaps after a call with no transport.
   arrival time comes from one function, so only that function would change. Changing it means
   measuring the ceiling (D25) and the evaluation set again, so it happens only if the core
   works by 28 Dec, and never after 31 Dec.
+- *Fire engines instead of ambulances* — a known station and far more trips, but not
+  ambulances, and faster than them for priority 2. Used only to confirm.
 - *Historical medians by zone pair* (the preference in §10.3) — needs to know where each
   ambulance started, which the data gives for these few trips only.
 - *The observed median inside a zone, plus a distance for units elsewhere* — mixes two kinds

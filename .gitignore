@@ -1,7 +1,8 @@
 # Datasets and local snapshots (keep large data out of Git)
 data/*
-# The one list the application reads at run time (D23, D29)
+# The small tables the application reads at run time (D23, D29)
 !data/sf_places.csv
+!data/sf_zones.csv
 
 # Secrets — never commit real credentials (.env.example IS committed)
 .env

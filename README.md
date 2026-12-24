@@ -50,9 +50,10 @@ uv run pytest
 | `src/secondsmatter/schemas.py` | The `IncidentDraft` schema the model's tool input must match |
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
 | `src/secondsmatter/places.py` | Finds a real place and its neighborhood from what was said; also builds the list |
+| `src/secondsmatter/eta.py` | How long an ambulance takes to reach a place: the only source of arrival times |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
 | `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
-| `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response and fleet tables |
+| `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response, fleet and zone tables; measures the travel time |
 | `tests/` | Automated tests, no API calls (run on CI for every push and pull request) |
 | `docs/DEVELOPMENT_STATUS.md` | What is done, what is missing, next step |
 | `docs/DECISIONS.md` | Every choice made, and why not the alternatives |
@@ -68,8 +69,8 @@ uv run pytest
 
 San Francisco Fire Department and EMS Dispatched Calls for Service
 ([DataSF `nuek-vuh3`](https://data.sf.gov/resource/nuek-vuh3.json)). Data files are kept
-out of Git in `data/`, except `sf_places.csv`, the list of places the application searches
-(sources in `docs/DATA.md`).
+out of Git in `data/`, except `sf_places.csv`, the list of places the application searches,
+and `sf_zones.csv`, one row per neighborhood (both described in `docs/DATA.md`).
 
 Build the local data for one year (downloads once, a few minutes, then reuses the file):
 
@@ -87,6 +88,7 @@ This filters on `received_dttm` within the calendar year, requests a fixed list 
 | `responses_2025.parquet` | One row per **unit sent**: times, unit type, durations in minutes |
 | `incidents_2025.parquet` | One row per **incident** (demand): call type, location, units and ambulances sent |
 | `fleet_2025.parquet` | One row per **ambulance unit**: type, responses, share with advanced care, median durations |
+| `sf_zones.csv` | One row per **neighborhood**: centre, incidents with an ambulance, median minutes to the scene (in Git) |
 
 Source rows are unit responses, so demand is counted in `incidents`, never in `responses`.
 Times are local San Francisco time without a time zone. `is_ambulance` (unit types `MEDIC`,
