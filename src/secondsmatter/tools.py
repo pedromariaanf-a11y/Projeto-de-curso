@@ -74,6 +74,18 @@ def find_location(tool_input: dict, state: ConversationState) -> dict:
         }
 
     state.offered = {**state.offered, **{place.place_id: place for place in found}}
+    if len(found) == 1 and (found[0].exact or not name):
+        # One street name that is only similar is a spelling mistake. One place name that
+        # is only similar can be another place: "Oracle Park" is like "Allyne Park".
+        note = (
+            "This is the only match, so use it without asking, and say which place it is. "
+            "The dispatcher will correct it if it is wrong."
+        )
+    else:
+        note = (
+            "Use a candidate only if it clearly is the place that was said. If several "
+            "fit equally, or none does, ask the dispatcher which one."
+        )
     return {
         "status": "found",
         "candidates": [
@@ -85,10 +97,7 @@ def find_location(tool_input: dict, state: ConversationState) -> dict:
             }
             for place in found
         ],
-        "note": (
-            "Use a candidate only if it clearly is the place that was said. If several "
-            "fit equally, or none does, ask the dispatcher which one."
-        ),
+        "note": note,
     }
 
 
@@ -151,7 +160,8 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
     result = {
         "status": "recorded",
         "incident": asdict(draft),
-        "place": asdict(state.place) if state.place else None,
+        "place": state.place.name if state.place else None,
+        "neighborhood": state.place.neighborhood if state.place else None,
         "missing": missing,
     }
     if notes:

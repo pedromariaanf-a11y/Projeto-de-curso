@@ -20,7 +20,7 @@ uv run python -m secondsmatter.data 2025
 ## The list of places
 
 `data/sf_places.csv` is what the assistant searches to find where an incident is (D29). It is
-in Git, because the application reads it at run time. Rebuild it (about 25 seconds) with:
+in Git, because the application reads it at run time. Rebuild it (about a minute) with:
 
 ```bash
 uv run python -m secondsmatter.places
@@ -28,12 +28,16 @@ uv run python -m secondsmatter.places
 
 | Kind | Rows | DataSF dataset |
 |---|---|---|
-| `corner` | 10,422 | Intersections by Each Cross Street Permutation, `jfxm-zeee` |
+| `corner` | 10,506 | Intersections by Each Cross Street Permutation, `jfxm-zeee` |
 | `house` | 5,059 | Addresses with Units, `ramy-di5m` |
 | `place` | 2,068 | City Landmarks `97yj-54sx`, City Facilities `nc68-ngbr`, Recreation and Parks Properties `gtr9-ntp6` |
 | `neighborhood` | 41 | Analysis Neighborhoods, `j2bu-swwd` |
 
-A `house` row is a stretch of one side of a street whose houses are in the same neighborhood.
+Every row has coordinates. A `house` row is a stretch of one side of a street whose houses are
+in the same neighborhood, with the positions of its first and last house; a house in between is
+placed in proportion to its number. In 3,000 addresses checked, the neighborhood was always
+right and the position typically 17 m off. A `neighborhood` row is the average position of its
+corners.
 A corner or a place gets the neighborhood whose outline contains its point, so one that lies
 on a border can differ from the neighborhood the dispatch data gives it. The datasets are
 under the Public Domain Dedication and License, except that `jfxm-zeee` states no licence of

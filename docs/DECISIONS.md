@@ -566,7 +566,7 @@ need. They are written as CSV, so a change to them can be read in a diff. Where 
 repository they live is settled when the code that writes them exists.
 
 **Changed 24 Dec 2026: a third file, and the place for all of them.** `data/sf_places.csv`
-(17,590 rows, 0.8 MB) is the list that `find_location` searches (D29). The committed files
+(17,674 rows, 1.3 MB) is the list that `find_location` searches (D29). The committed files
 stay in `data/`, each one named as an exception in `.gitignore`.
 
 **Alternatives, and why not.**
@@ -667,6 +667,13 @@ starts from that scene. 2025 has 3,148 of them. A first fit gives about **3.6 mi
 per km**. On trips kept out of the fit its typical (median) error is 2.2 min, against 3.3
 min for always guessing the median. The numbers are fitted again by the code that ships.
 
+**What the function receives (24 Dec).** The ambulance and the place of the incident, not two
+neighborhoods. A navigation service needs exact positions, so with this signature the formula
+can be exchanged for one inside the function, and nothing that calls it changes. It is also
+more precise today: the distance runs to the incident and not to the centre of its zone. The
+list of places therefore stores coordinates (D29). When only a neighborhood is known, and for
+the coverage indicators, which look at whole zones, the place is the centre of the zone.
+
 **Known limits.** It ignores hills, one-way streets and traffic. The trips it is fitted on
 are not a random sample: they are short gaps after a call with no transport.
 
@@ -702,14 +709,14 @@ D8, D20, D21 · §5.3, §5.5, §7.3
 
 **Why.** A caller says "Market and fifth"; the arrival time needs a neighborhood. The
 dispatcher should not have to know 41 of them. The model turns the caller's words into a
-search, `find_location` looks in a list of 17,590 places, and the model picks a result or
+search, `find_location` looks in a list of 17,674 places, and the model picks a result or
 asks ("24th Street or 24th Avenue?"). The neighborhood is read from the list by our code.
 Three things make it safe:
 
 - **The model cannot invent a place.** `extract_incident` accepts only an id that
   `find_location` returned in the same conversation.
 - **Doubt is visible.** Each result says whether the name matched exactly or was only
-  similar, and several exact results mean that somebody has to be asked.
+  similar, and several results mean several different places, so somebody has to be asked.
 - **The dispatcher sees the match**, place and neighborhood, beside the conversation.
 
 **Measured (24 Dec).** 90 real San Francisco locations (45 corners from 2025 incidents, 25
@@ -720,12 +727,26 @@ say it, with misspellings:
 |---|---|---|---|
 | Claude Haiku 5.5 names the zone | 50 | 15 | 25 |
 | Claude Opus 5.6 names the zone | 85 | 2 | 3 |
-| **Haiku with `find_location`, the shipped code** | **83** | **6** | **1** |
+| Haiku with `find_location`, first version | 83 | 6 | 1 |
+| **Haiku with `find_location`, the shipped code** | **88** | **1** | **1** |
 
 The wrong one is a corner on the border between two zones, and the assistant asked for a
 confirmation. The limits of the test: the sentences were written by a model, the 20 public
-places and the house numbers come from the same city lists we search, and 90 is a small
-number.
+places and the house numbers come from the same city lists we search, 90 is a small number, and
+the last improvement was made after reading the six questions of this same test, so 88 is an
+optimistic figure. Sentences written by the team are still to be tried.
+
+**When it does not ask (24 Dec).** Five of the six questions of the first version could not
+change the answer, so two rules removed them:
+
+- *Results in the same neighborhood and within 300 m are one spot.* 300 m is about half a
+  minute of driving. The same neighborhood alone is not enough, because the arrival time uses
+  the position (D27) and a neighborhood can be kilometres wide.
+- *A street that is only misspelled is accepted when one place fits* ("Gough and Suter"), and
+  the assistant says which place it used. In 1,493 corners with one letter changed, a single
+  result was in the right neighborhood every time (1,181 of 1,181). It does not hold for names
+  of places, because "Oracle Park" is spelled like "Allyne Park", nor for numbered streets,
+  where 55th is not a mistake for 5th.
 
 **Alternatives, and why not.**
 - *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person
@@ -741,8 +762,8 @@ number.
 - *A click on a map* — clear, but §7.3 left maps out, and the conversation does nothing.
 
 **Against the proposal.** §5.5 promised five tools and this is a sixth. §7.3 left out
-geocoding, and this is a simple form of it: a place to a zone label, with no coordinates and
-no map. We added it because the tests showed the model could not fill the `zone` field that
+geocoding, and this is a simple form of it: a search in a fixed list, with no map and no
+outside service. We added it because the tests showed the model could not fill the `zone` field that
 §5.3 promised.
 
 **Related work.** SentinelAI, a research system for 911 data (arXiv 2603.24856), looks for a

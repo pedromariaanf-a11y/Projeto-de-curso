@@ -50,7 +50,9 @@ that was offered can be recorded. It acts on nothing.
 ```
 
 `match` is `"exact"` or `"similar"`. If anything fits exactly, only exact matches are
-returned; more than one means that what was said is ambiguous.
+returned. Results in the same neighborhood and within 300 m of each other are returned once,
+so more than one candidate means that what was said is ambiguous. The `note` tells the model
+to use a single match without asking, except a place name that is only similar.
 
 **Failures.**
 
@@ -60,7 +62,8 @@ returned; more than one means that what was said is ambiguous.
 | A street alone, or nothing at all | `{"status": "error", "error": "Give street with cross_street or house_number, or give place_name."}` |
 
 **Limits.** Private places (a stadium, a shop) are not on the city's lists. A house number
-is checked against the first and last number of its stretch of street, not house by house.
+is checked against the first and last number of its stretch of street, not house by house, and
+its position is estimated between those two (typically 17 m off, 310 m at worst in 99 of 100).
 
 **Tests:** `tests/test_places.py`.
 
@@ -89,7 +92,8 @@ it was matched to.
 {
   "status": "recorded",
   "incident": {"call_type": "...", "location_text": "...", "summary": "...", "place_id": "corner-812", "priority": 2},
-  "place": {"place_id": "corner-812", "name": "5TH ST / MARKET ST", "neighborhood": "South of Market", "exact": true},
+  "place": "5TH ST / MARKET ST",
+  "neighborhood": "South of Market",
   "missing": []
 }
 ```

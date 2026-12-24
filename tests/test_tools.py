@@ -24,7 +24,7 @@ COMPLETE_INPUT = {
     "priority": 2,
 }
 
-CORNER = Place("corner-1", "5TH ST / MARKET ST", "South of Market")
+CORNER = Place("corner-1", "5TH ST / MARKET ST", "South of Market", 37.784, -122.408)
 
 
 def searched_state():
