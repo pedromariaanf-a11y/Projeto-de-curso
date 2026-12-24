@@ -273,6 +273,15 @@ six required components.
 **What we lose, and say so.** One process, no HTTP interface for other clients, state that
 lives only in the user's session.
 
+**A failure found and fixed (24 Dec 2026).** After the location search was merged, the public
+app stopped with an error, although the tests passed and it worked on our machines. The page
+was new and the modules of `src/` were old, also after a reboot. Our explanation: the platform
+installs our package as a copy and refreshes it only when the dependencies change, which that
+merge did not do. We cannot see inside the server, but running the new page against an old
+copy gives exactly the same error at the same line. `streamlit_app.py` now puts the
+repository's `src/` first, so the page and the modules always come from the same commit.
+Raising the package version on every merge would also work, until somebody forgets.
+
 **What would change it.** The six components finished early with time to spare. The layer
 rule (D12) means the split would not be a rewrite.
 
