@@ -4,7 +4,14 @@ This file only renders the page and calls the application layers in
 `src/secondsmatter/`. It must not build prompts or make dispatch decisions.
 """
 
+import sys
+from pathlib import Path
+
 import streamlit as st
+
+# Always use the code in this repository. The deployed app kept an older installed copy of
+# the package when only the code had changed, so a new page met old modules (D13).
+sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from secondsmatter.agent import Conversation, run_turn
 from secondsmatter.config import get_settings, password_matches
