@@ -1,7 +1,8 @@
 """The shape of the answers our code acts on.
 
 D6 says every answer the code acts on is schema-bound. This module holds the
-first one, the incident draft, written twice on purpose:
+location search the model asks for, and the incident draft, which is written
+twice on purpose:
 
 - `INCIDENT_DRAFT_SCHEMA` is the JSON Schema the API reads. With strict tool use
   (D20) the model's tool input is guaranteed to match it.
@@ -18,6 +19,34 @@ from dataclasses import dataclass
 # confirmed (docs/DATA.md), so a priority is a label, never a severity.
 PRIORITY_CODES = (2, 3)
 
+FIND_LOCATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "street": {
+            "type": "string",
+            "description": (
+                "One street. Write numbered streets with digits (5th, not fifth), and "
+                "include Street, Avenue and so on only if it was said."
+            ),
+        },
+        "cross_street": {
+            "type": "string",
+            "description": "The other street, when the location is a corner.",
+        },
+        "house_number": {
+            "type": "integer",
+            "description": "The number on `street`, when the location is an address.",
+        },
+        "place_name": {
+            "type": "string",
+            "description": (
+                "The name of a building, a park or a neighborhood, instead of a street."
+            ),
+        },
+    },
+    "additionalProperties": False,
+}
+
 INCIDENT_DRAFT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -28,6 +57,13 @@ INCIDENT_DRAFT_SCHEMA = {
         "location_text": {
             "type": "string",
             "description": "The location exactly as the dispatcher wrote it.",
+        },
+        "place_id": {
+            "type": "string",
+            "description": (
+                "The place_id of the place find_location returned for this location. "
+                "Leave it out if no result clearly is the place that was said."
+            ),
         },
         "summary": {
             "type": "string",
@@ -58,6 +94,7 @@ class IncidentDraft:
     call_type: str
     location_text: str
     summary: str
+    place_id: str | None = None
     priority: int | None = None
 
     @classmethod
@@ -81,5 +118,6 @@ class IncidentDraft:
             call_type=data["call_type"],
             location_text=data["location_text"],
             summary=data["summary"],
+            place_id=data.get("place_id"),
             priority=priority,
         )

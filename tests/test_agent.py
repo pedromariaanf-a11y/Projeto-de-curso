@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from secondsmatter.agent import Conversation, run_turn
+from secondsmatter.agent import MAX_ROUNDS, Conversation, run_turn
 from secondsmatter.llm import ModelError
 from secondsmatter.schemas import IncidentDraft
 
@@ -136,6 +136,7 @@ def test_turn_that_does_not_end_normally_is_undone(stop_reason, outcome):
         conversation,
         "Actually it is Mission and 16th.",
         send=FakeModel(
+            reply("tool_use", tool_use("toolu_01", "find_location", {"place_name": "City Hall"})),
             reply("tool_use", tool_use("toolu_02", "extract_incident", moved)),
             reply(stop_reason, text("partial")),
         ),
@@ -144,23 +145,24 @@ def test_turn_that_does_not_end_normally_is_undone(stop_reason, outcome):
     assert result.outcome == outcome
     assert conversation.messages == messages_before
     assert conversation.state.incident is draft_before
+    assert conversation.state.offered == {}
 
 
 # Break caught: a model that keeps asking for tools makes the loop run (and spend)
-# without end. The sixth request must never be sent.
-def test_loop_stops_after_five_rounds_and_undoes_the_turn():
+# without end. The request after the last allowed one must never be sent.
+def test_loop_stops_at_the_round_limit_and_undoes_the_turn():
     conversation = conversation_with_one_turn()
     messages_before = list(conversation.messages)
     draft_before = conversation.state.incident
     endless = [
-        reply("tool_use", tool_use(f"toolu_{n}", "extract_incident", INCIDENT)) for n in range(10)
+        reply("tool_use", tool_use(f"toolu_{n}", "extract_incident", INCIDENT)) for n in range(MAX_ROUNDS + 5)
     ]
     model = FakeModel(*endless)
 
     result = run_turn(conversation, "Again.", send=model)
 
     assert result.outcome == "too_many_steps"
-    assert len(model.calls) == 5
+    assert len(model.calls) == MAX_ROUNDS
     assert conversation.messages == messages_before
     assert conversation.state.incident is draft_before
 
