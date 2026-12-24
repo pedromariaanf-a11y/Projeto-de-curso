@@ -182,7 +182,7 @@ justifies it. The rule is quoted in the recommendation.
 
 ### D10 — Tracing: Langfuse Cloud EU, content off in production, deleted after the defence
 
-**Decided** 4 Dec 2026 · working locally since 24 Dec, not yet on the deployed app · §5.8, §6.4
+**Decided** 4 Dec 2026 · working, locally and on the deployed app, since 24 Dec · §5.8, §6.4
 
 **Why.** Hosted, so the deployed application can send traces with no collector to run; an EU
 region, for a project written under GDPR; a free tier that fits a student project.
