@@ -6,7 +6,7 @@ DataSF dataset `nuek-vuh3`, San Francisco Fire Department and EMS Dispatched Cal
 Service: `https://data.sf.gov/resource/nuek-vuh3.json`
 
 The dataset is live and updated daily. Extracts are date-scoped, reproducible and saved
-as local snapshots in `data/` (never in Git, except the two small summary tables of D23, once built); the app never downloads at startup, and the
+as local snapshots in `data/` (never in Git, except the small files of D23); the app never downloads at startup, and the
 demo must not depend on a live external request. Each snapshot records its source,
 extraction date, the source's own `data_as_of`, filters, transformations and quality
 checks (see `data/sf_ems_<year>_info.json`).
@@ -16,6 +16,28 @@ Build the current extract with:
 ```bash
 uv run python -m secondsmatter.data 2025
 ```
+
+## The list of places
+
+`data/sf_places.csv` is what the assistant searches to find where an incident is (D29). It is
+in Git, because the application reads it at run time. Rebuild it (about 25 seconds) with:
+
+```bash
+uv run python -m secondsmatter.places
+```
+
+| Kind | Rows | DataSF dataset |
+|---|---|---|
+| `corner` | 10,422 | Intersections by Each Cross Street Permutation, `jfxm-zeee` |
+| `house` | 5,059 | Addresses with Units, `ramy-di5m` |
+| `place` | 2,068 | City Landmarks `97yj-54sx`, City Facilities `nc68-ngbr`, Recreation and Parks Properties `gtr9-ntp6` |
+| `neighborhood` | 41 | Analysis Neighborhoods, `j2bu-swwd` |
+
+A `house` row is a stretch of one side of a street whose houses are in the same neighborhood.
+A corner or a place gets the neighborhood whose outline contains its point, so one that lies
+on a border can differ from the neighborhood the dispatch data gives it. The datasets are
+under the Public Domain Dedication and License, except that `jfxm-zeee` states no licence of
+its own; DataSF's terms apply that licence unless a page says otherwise.
 
 ## The trap: rows are unit responses, not incidents
 

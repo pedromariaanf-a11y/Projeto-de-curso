@@ -158,6 +158,9 @@ the one effect that stands for a real dispatch, and it is the only one that asks
 first. Recording what the dispatcher said acts on nothing, and asking a person to confirm
 every address noted down would add a click per call and protect nothing.
 
+**Changed 24 Dec 2026: six tools, not five.** `find_location` was added (D29). It reads the
+list of places and remembers what it offered, and acts on nothing.
+
 - *Making `extract_incident` return the draft and letting `agent.py` store it* — D8 would
   hold to the letter, and the tool would change no state at all, which is the argument D20
   rests on.
@@ -479,6 +482,12 @@ schema against the documented strict-mode rules before the API ever sees it.
   by line. With four fields the saving does not pay for it.
 - *A fifth field, `units_requested`* — dropped: no planned tool reads it.
 
+**Changed 24 Dec 2026: a fifth field, `place_id`** (D29), optional like the priority and
+reported as missing in the same way. The draft of §5.3 also promised `reported_at` and
+`confidence`. Neither is there: no planned tool reads the time, and a model's own score for
+its confidence is not evidence. What replaces it is checkable: an exact or a similar match,
+and a list of what is missing.
+
 **What would change it.** The model not calling the tool when it should, in A3 or in the
 evaluation set (D15). The first fixes are the tool description and the system prompt;
 JSON outputs are the fallback.
@@ -501,7 +510,8 @@ for, appends the results and asks again, until the model answers. Four rules sha
   state back as they were before the dispatcher's message. Removing the end of the
   conversation never touches what earlier reasoning rests on, and restoring the state too
   keeps the draft on screen and the model's memory in agreement.
-- **At most five requests per dispatcher message.** A normal turn takes one or two; the
+- **At most eight requests per dispatcher message** (five until 24 Dec: a search, a draft
+  and three fleet tools, one at a time, already need six). A normal turn takes two to four; the
   limit stops a model that keeps asking for tools from spending the budget.
 - **SDK errors stop in `llm.py`.** It raises its own `ModelError`, so `agent.py` never
   imports `anthropic` (D12). The SDK has already retried transient failures twice (D11).
@@ -547,15 +557,17 @@ summaries, built by `data.py` from the 2025 snapshot, are committed as a documen
 to that rule:
 
 - **the fleet table** — one row per ambulance unit (124 rows), as `make_fleet` builds it;
-- **a zone table** — one row per station area (45 in 2025): its centre, computed from the
+- **a zone table** — one row per neighborhood (41; station areas until D28): its centre, computed from the
   coordinates of its incidents; its number of incidents, which is the demand that the
   coverage indicator weighs (D3); and the median minutes to the scene of the first ambulance.
 
 Together they are a few kilobytes, and they are everything the ETA and the two indicators
 need. They are written as CSV, so a change to them can be read in a diff. Where in the
-repository they live is settled when the code that writes them exists. If the ETA ends up
-using a routing service (O1), a travel-time matrix between the 45 zones would be a third
-file of the same kind.
+repository they live is settled when the code that writes them exists.
+
+**Changed 24 Dec 2026: a third file, and the place for all of them.** `data/sf_places.csv`
+(17,590 rows, 0.8 MB) is the list that `find_location` searches (D29). The committed files
+stay in `data/`, each one named as an exception in `.gitignore`.
 
 **Alternatives, and why not.**
 - *Build the snapshot at first run on the deployed app* — keeps Git clean, and makes the
@@ -643,43 +655,105 @@ the repository.
 **Known limit.** There is no limit on attempts. With a long random password, guessing it is
 not realistic for an academic demonstration; a service with real users would need one.
 
+### D27 — The arrival time is a formula measured from our own data
+
+**Decided** 24 Dec 2026 · was O1 · not yet built · §5.5, §10.3
+
+**Why.** Travel minutes = a fixed part + minutes per kilometre in a straight line. The
+objection to this option was that nothing in the data supports the speed, because the data
+has no vehicle positions. On 24 Dec we found trips where the start *can* be inferred: an
+ambulance freed at a scene without transporting anyone, and sent again within 3 minutes,
+starts from that scene. 2025 has 3,148 of them. A first fit gives about **3.6 min + 1.6 min
+per km**. On trips kept out of the fit its typical (median) error is 2.2 min, against 3.3
+min for always guessing the median. The numbers are fitted again by the code that ships.
+
+**Known limits.** It ignores hills, one-way streets and traffic. The trips it is fitted on
+are not a random sample: they are short gaps after a call with no transport.
+
+**Alternatives, and why not.**
+- *A routing service, called once and saved* — more realistic roads, still a car and not an
+  ambulance, up to a day of work, and §7.3 left routing out. **Left as an upgrade:** every
+  arrival time comes from one function, so only that function would change. Changing it means
+  measuring the ceiling (D25) and the evaluation set again, so it happens only if the core
+  works by 28 Dec, and never after 31 Dec.
+- *Historical medians by zone pair* (the preference in §10.3) — needs to know where each
+  ambulance started, which the data gives for these few trips only.
+- *The observed median inside a zone, plus a distance for units elsewhere* — mixes two kinds
+  of minutes, so in a slow zone a unit next door could look faster than one inside it.
+
+### D28 — The zones are the city's 41 analysis neighborhoods
+
+**Decided** 24 Dec 2026 · working in the location search · changes D23 · §5.3
+
+**Why.** Every incident in the data carries both a neighborhood and a fire station area, and
+the two are alike in size: half the incidents are within about 0.5 km of the centre of their
+zone in both. A neighborhood has a name a person can say and a jury can follow ("Mission",
+"Nob Hill"); a station area is a code ("07").
+
+**Alternatives, and why not.**
+- *Fire station areas* (what D23 said) — slightly more compact, and every one has more than
+  600 incidents in 2025, while three neighborhoods have fewer than 250, so their figures are
+  weaker. Not worth a code nobody can read.
+
+### D29 — The assistant finds the place with a search tool; it never names a zone itself
+
+**Decided** 24 Dec 2026 · working with the real model, not yet on the deployed app · changes
+D8, D20, D21 · §5.3, §5.5, §7.3
+
+**Why.** A caller says "Market and fifth"; the arrival time needs a neighborhood. The
+dispatcher should not have to know 41 of them. The model turns the caller's words into a
+search, `find_location` looks in a list of 17,590 places, and the model picks a result or
+asks ("24th Street or 24th Avenue?"). The neighborhood is read from the list by our code.
+Three things make it safe:
+
+- **The model cannot invent a place.** `extract_incident` accepts only an id that
+  `find_location` returned in the same conversation.
+- **Doubt is visible.** Each result says whether the name matched exactly or was only
+  similar, and several exact results mean that somebody has to be asked.
+- **The dispatcher sees the match**, place and neighborhood, beside the conversation.
+
+**Measured (24 Dec).** 90 real San Francisco locations (45 corners from 2025 incidents, 25
+house numbers, 20 public places), each rewritten by another model as a stressed caller would
+say it, with misspellings:
+
+| Method | Right | Asked or unsure | Wrong |
+|---|---|---|---|
+| Claude Haiku 5.5 names the zone | 50 | 15 | 25 |
+| Claude Opus 5.6 names the zone | 85 | 2 | 3 |
+| **Haiku with `find_location`, the shipped code** | **83** | **6** | **1** |
+
+The wrong one is a corner on the border between two zones, and the assistant asked for a
+confirmation. The limits of the test: the sentences were written by a model, the 20 public
+places and the house numbers come from the same city lists we search, and 90 is a small
+number.
+
+**Alternatives, and why not.**
+- *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person
+  to do what the software can.
+- *The model proposes a zone and the dispatcher confirms* — with Haiku, one in four would be
+  wrong, and noticing that means knowing the zones.
+- *A larger model names the zone* — nearly as good, dearer on every message (D5), and it
+  cannot show where its answer came from.
+- *A live map service* — knows more places, and puts an external service in the middle of
+  the demonstration (D14). The free OpenStreetMap one allows about one request per second.
+- *A classifier trained on past addresses* — not tried. It would always answer, also when it
+  should ask.
+- *A click on a map* — clear, but §7.3 left maps out, and the conversation does nothing.
+
+**Against the proposal.** §5.5 promised five tools and this is a sixth. §7.3 left out
+geocoding, and this is a simple form of it: a place to a zone label, with no coordinates and
+no map. We added it because the tests showed the model could not fill the `zone` field that
+§5.3 promised.
+
+**Related work.** SentinelAI, a research system for 911 data (arXiv 2603.24856), looks for a
+place in the same order: first a curated list of local places, then map services.
+
 ---
 
 ## Still open
 
-Each has a deadline, because an open decision stops being harmless on the day the work needs
-it. These are also §10.3 of the technical proposal.
+### O5 — How a call type written in free words matches the 30 in the data · due with the protocol
 
-### O1 — How the ETA is estimated · due 10 Dec 2026, on hold until 20 Dec
-
-Nothing in the architecture depends on it (the tool interface is the same either way), but
-the simulation cannot be built without it. **On hold by the team's choice on 18 Dec**: the
-chat (A3b), publication, tracing and the protocol document do not need it. It becomes
-indispensable the day the fleet simulation starts, because ranking candidate units, both
-indicators of D3 and the ceiling of D19 are all ETAs. Counting back from the evaluation set
-(23–27 Dec), that is **20 Dec at the latest**.
-
-**Found 18 Dec 2026: the former preference cannot be computed.** *Historical medians by zone
-pair* needs to know where each ambulance started, and the data has no vehicle positions and
-no home base (`docs/DATA.md`). It gives the incident's location only.
-
-Whatever is chosen fills the same thing: a table of travel times between the 45 station
-areas, which is all the simulation reads. So a failed first choice costs only the table.
-
-- *A routing service, called once and saved* — the team's preference. One request computes
-  road travel times between the 45 zone centres and is saved as a small CSV (D23), so the
-  demonstration makes no external request (D14). Every ETA is one formula: the observed
-  turnout time (`dispatch_dttm` to `response_dttm`) plus road time; inside a zone, road time
-  from its centre to a sample of its real incidents. A routing engine gives a car in free
-  traffic, not an ambulance, so the result is checked against the observed median of each
-  zone, and a systematic gap is corrected by one city-wide factor, measured and stated.
-  Candidate: the OSRM demo server (no key; "reasonable, non-commercial" use, at most one
-  request per second), with openrouteservice as the alternative; the usage terms are read in
-  full before the request. Capped at one day of work.
-- *Hybrid by station area* — the observed median inside the incident's own zone, plus the
-  distance between zone centres at an assumed speed for a unit elsewhere. **Rejected as
-  first proposed:** it mixes two kinds of minutes, so in a slow zone a unit next door could
-  look faster than one inside the zone, and D19 compares exactly those minutes.
-- *Distance at a speed fitted to the observed median* (8.2 min city-wide) — simple and
-  complete, but an assumption the data only partly supports, and San Francisco's geography
-  punishes it. **The fallback** if the routing request fails or its terms do not allow it.
+The draft keeps the dispatcher's words ("Acidente de viação"), and the protocol's rules (D9,
+D24) read the dataset's call types ("Traffic Collision"). The likely answer is a fixed list
+in the tool's schema, so that the model chooses one of the 30.

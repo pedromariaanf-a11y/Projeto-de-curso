@@ -8,8 +8,9 @@ from dataclasses import MISSING, fields
 
 import pytest
 
+from secondsmatter.places import Place
 from secondsmatter.schemas import INCIDENT_DRAFT_SCHEMA, IncidentDraft
-from secondsmatter.tools import EXTRACT_INCIDENT_TOOL, ConversationState, extract_incident
+from secondsmatter.tools import TOOLS, ConversationState, extract_incident
 
 # Keywords the API rejects with a 400 in strict mode (structured outputs,
 # "JSON Schema limitations").
@@ -19,17 +20,26 @@ COMPLETE_INPUT = {
     "call_type": "Medical incident",
     "location_text": "Market St and 5th St",
     "summary": "Adult collapsed on the pavement, not responding.",
+    "place_id": "corner-1",
     "priority": 2,
 }
+
+CORNER = Place("corner-1", "5TH ST / MARKET ST", "South of Market")
+
+
+def searched_state():
+    """A conversation in which find_location has already returned the corner."""
+    return ConversationState(offered={"corner-1": CORNER})
 
 
 # Breaks caught: a field gets `minimum` or `maxLength`, the schema loses
 # `additionalProperties: false`, or the tool stops being strict. Any of these
 # makes the API reject every request.
-def test_tool_definition_is_accepted_by_strict_mode():
-    schema = EXTRACT_INCIDENT_TOOL["input_schema"]
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda tool: tool["name"])
+def test_tool_definition_is_accepted_by_strict_mode(tool):
+    schema = tool["input_schema"]
 
-    assert EXTRACT_INCIDENT_TOOL["strict"] is True
+    assert tool["strict"] is True
     assert schema["additionalProperties"] is False
     for field in schema["properties"].values():
         assert UNSUPPORTED_KEYWORDS.isdisjoint(field)
@@ -49,7 +59,7 @@ def test_schema_and_dataclass_describe_the_same_fields():
 # Break caught: the tool stops writing the draft into the conversation state,
 # which is what later tools will read.
 def test_complete_input_is_recorded_with_nothing_missing():
-    state = ConversationState()
+    state = searched_state()
 
     result = extract_incident(COMPLETE_INPUT, state)
 
@@ -59,38 +69,42 @@ def test_complete_input_is_recorded_with_nothing_missing():
         call_type="Medical incident",
         location_text="Market St and 5th St",
         summary="Adult collapsed on the pavement, not responding.",
+        place_id="corner-1",
         priority=2,
     )
+    assert state.place == CORNER
 
 
 # Break caught: a draft without a stated priority is rejected (the dispatcher
 # loses what they typed), or accepted silently (nothing tells the model to ask
-# for it instead of inferring it, which D18 forbids).
-def test_missing_priority_is_recorded_and_flagged():
-    state = ConversationState()
-    without_priority = {k: v for k, v in COMPLETE_INPUT.items() if k != "priority"}
+# for it instead of inferring it, which D18 forbids). The same for the place (D29).
+@pytest.mark.parametrize(("field", "missing"), [("priority", "priority"), ("place_id", "place")])
+def test_what_was_not_stated_is_recorded_and_flagged(field, missing):
+    state = searched_state()
+    incomplete = {k: v for k, v in COMPLETE_INPUT.items() if k != field}
 
-    result = extract_incident(without_priority, state)
+    result = extract_incident(incomplete, state)
 
     assert result["status"] == "recorded"
-    assert result["missing"] == ["priority"]
+    assert result["missing"] == [missing]
     assert "note" in result
-    assert state.incident is not None
-    assert state.incident.priority is None
+    assert getattr(state.incident, field) is None
 
 
 # Break caught: invalid input raises and ends the conversation (D11), returns an
-# error that does not say what is wrong, or overwrites a good earlier draft.
+# error that does not say what is wrong, or overwrites a good earlier draft. The last
+# case is a place the model invented: find_location never returned it.
 @pytest.mark.parametrize(
     ("bad_input", "field"),
     [
         ({k: v for k, v in COMPLETE_INPUT.items() if k != "location_text"}, "location_text"),
         ({**COMPLETE_INPUT, "location_text": "   "}, "location_text"),
         ({**COMPLETE_INPUT, "priority": 1}, "priority"),
+        ({**COMPLETE_INPUT, "place_id": "corner-999"}, "place_id"),
     ],
 )
 def test_invalid_input_returns_an_error_and_keeps_the_earlier_draft(bad_input, field):
-    state = ConversationState()
+    state = searched_state()
     extract_incident(COMPLETE_INPUT, state)
     earlier = state.incident
 

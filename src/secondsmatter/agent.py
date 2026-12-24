@@ -18,7 +18,7 @@ Two rules shape it:
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
 from secondsmatter import llm, tracing
@@ -26,9 +26,9 @@ from secondsmatter.llm import ModelError
 from secondsmatter.tools import TOOLS, ConversationState, run_tool
 
 # How many requests to the model one dispatcher message may cost. A normal turn
-# takes one or two; the limit stops a model that keeps asking for tools from
+# takes two to four; the limit stops a model that keeps asking for tools from
 # spending the budget without end.
-MAX_ROUNDS = 5
+MAX_ROUNDS = 8
 
 # How each abnormal stop_reason is reported. Anything not listed is "unexpected".
 _FAILED_STOPS = {"refusal": "refused", "max_tokens": "cut_off"}
@@ -76,15 +76,15 @@ def run_turn(conversation: Conversation, user_text: str, send=llm.send) -> TurnR
 
 def _run_loop(conversation: Conversation, user_text: str, send) -> TurnResult:
     """Ask the model, run the tools it asks for, and repeat until the turn ends."""
-    # What to go back to if the turn fails. The draft is frozen, so keeping a
-    # reference to it is a complete copy.
+    # What to go back to if the turn fails. A shallow copy of the state is enough,
+    # because the tools replace its values and never edit them.
     saved_length = len(conversation.messages)
-    saved_incident = conversation.state.incident
+    saved_state = replace(conversation.state)
     rounds = 0
 
     def undo(outcome: str, text: str = "") -> TurnResult:
         del conversation.messages[saved_length:]
-        conversation.state.incident = saved_incident
+        conversation.state = saved_state
         return TurnResult(outcome, text, rounds)
 
     conversation.messages.append({"role": "user", "content": user_text})

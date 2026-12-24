@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer, the model access, the first tool, the agent loop and the chat work locally with the real model; the chat opens only with a password, and the fleet tools and the protocol document are not built yet.
+**Status:** early development. The data layer, the model access, the incident and location tools, the agent loop, tracing and the chat work with the real model; the chat opens only with a password, and the fleet tools and the protocol document are not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
@@ -49,6 +49,7 @@ uv run pytest
 | `src/secondsmatter/llm.py` | Model access: the only module that imports `anthropic` |
 | `src/secondsmatter/schemas.py` | The `IncidentDraft` schema the model's tool input must match |
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
+| `src/secondsmatter/places.py` | Finds a real place and its neighborhood from what was said; also builds the list |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
 | `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response and fleet tables |
@@ -67,7 +68,8 @@ uv run pytest
 
 San Francisco Fire Department and EMS Dispatched Calls for Service
 ([DataSF `nuek-vuh3`](https://data.sf.gov/resource/nuek-vuh3.json)). Data files are kept
-out of Git in `data/`.
+out of Git in `data/`, except `sf_places.csv`, the list of places the application searches
+(sources in `docs/DATA.md`).
 
 Build the local data for one year (downloads once, a few minutes, then reuses the file):
 

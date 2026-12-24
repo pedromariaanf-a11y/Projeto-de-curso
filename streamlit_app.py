@@ -117,12 +117,18 @@ if message:
 with draft_column:
     st.subheader("Incident draft")
     st.caption("Recorded by the assistant from what you wrote. Nothing has been dispatched.")
-    draft = st.session_state.conversation.state.incident
+    state = st.session_state.conversation.state
+    draft = state.incident
     if draft is None:
         st.write("No incident recorded yet.")
     else:
         st.markdown(f"**Call type:** {draft.call_type}")
-        st.markdown(f"**Location:** {draft.location_text}")
+        st.markdown(f"**Location, as written:** {draft.location_text}")
+        if state.place is None:
+            st.warning("**Place:** not found yet. The assistant asks for it; it never guesses it.")
+        else:
+            st.markdown(f"**Place matched:** {state.place.name}")
+            st.markdown(f"**Neighborhood:** {state.place.neighborhood}")
         st.markdown(f"**Summary:** {draft.summary}")
         if draft.priority is None:
             st.warning("**Priority:** not stated. The assistant asks for it; it never infers it.")

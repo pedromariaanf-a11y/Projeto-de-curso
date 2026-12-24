@@ -27,9 +27,10 @@ was delivered on 6 Dec 2026. Its terms, and the penalties for being late, are in
 - **Fleet table** (`make_fleet` in `data.py`, saved as `data/fleet_2025.parquet`): one row per ambulance unit with its type, responses, `als_share`, first/last seen and median durations, all measured from 2025. Nothing simulated yet; findings in `docs/DATA.md`.
 - **Model access** (`src/secondsmatter/llm.py`, `src/secondsmatter/prompts.py`): the only module that imports `anthropic` (`anthropic==2.22.0`). `send(messages, tools)` returns the raw reply so callers check `stop_reason`, and turns SDK failures into `ModelError` (D21). Effort `low`; the system prompt carries the rules of D4, D18 and D22. Verified against the real API with `uv run python -m secondsmatter.llm`.
 - **First tool** (`src/secondsmatter/schemas.py`, `src/secondsmatter/tools.py`, `docs/TOOLS.md`): `extract_incident`, a strict tool that records the `IncidentDraft` in the conversation state and flags a missing priority (D20). `TOOLS` and `run_tool()` offer and run the tools by name. Accepted by the real API on 18 Dec (strict schema included).
-- **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most five rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
+- **Agent loop** (`src/secondsmatter/agent.py`): `run_turn()` runs the tool calls until the model answers; the conversation only grows, a failed turn is undone together with its state, at most eight rounds (D21). Tested with a scripted fake model, and run end to end with the real model in the interface on 18 Dec.
 - **Tracing** (`src/secondsmatter/tracing.py`, `langfuse==5.1.0`): one trace per message, with a step for each model request and tool call (D10). Checked 24 Dec with the real model and the real page, traces kept in memory: two model calls and one tool call under one root, each counted once. The first trace reached Langfuse the same day, from a local run, and then from the deployed app: labelled `production`, with the steps, tokens and outcome and none of the words (trace `25636eb8…`).
-- **Tests:** 27, passing with `uv run pytest`. None calls the API or sends a trace (`tests/conftest.py`). The four for tracing guard component 6 and the privacy setting of D10. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
+- **Location search** (`src/secondsmatter/places.py`, `find_location` in `tools.py`, `data/sf_places.csv`): the assistant searches the city's list of 17,590 places from what the caller said, records the match with its neighborhood, or asks (D28, D29). Measured 24 Dec with the real model on 90 messy descriptions: 83 right, 6 asked, 1 wrong; about 4 seconds per message. Not yet on the deployed app.
+- **Tests:** 35, passing with `uv run pytest`. None calls the API or sends a trace (`tests/conftest.py`). The four for tracing guard component 6 and the privacy setting of D10. Trimmed from 28 to 22 on 18 Dec: a test stays only if it guards core logic or a claim we defend (data tables, D18, D20, D21, D12); the password gate (D26) added one.
 - **Technical proposal: delivered 6 Dec 2026.** `docs/SecondsMatter_TechnicalProposal.pdf` (15 pages) is the submitted document and is never edited. Its Markdown source and the `.docx` build script were deleted on 7 Dec, once delivery made them dead weight, so the PDF is the only copy; `docs/images/architecture.svg` is the only copy of the layer-and-request diagram and will be embedded straight into `docs/ARCHITECTURE.md`, so there is no rendered PNG left to fall out of step with it. The architecture of §5 is designed, not built. **§7 (scope) and §8 (plan) are compared against the final delivery**, so they are a commitment: read them before changing scope.
 
 ## Required components
@@ -41,7 +42,7 @@ one has got.
 |---|---|
 | 1. AI integration (structured output) | Working: the `IncidentDraft` strict tool, tested, and filled by the real model in the interface |
 | 2. Conversational agent | Working locally: multi-turn chat with the real model, a correction uses earlier context; the fleet tools it will chain are not built |
-| 3. Tools + `docs/TOOLS.md` | Started: `extract_incident`, documented; the four fleet tools wait for O1 (the protocol they read is decided: D24) |
+| 3. Tools + `docs/TOOLS.md` | Started: `find_location` and `extract_incident`, documented; the four fleet tools are next (D24, D27) |
 | 4. Documents | Not started; the protocol's origin is decided (D24, written by the team) |
 | 5. Layered architecture | Mostly built: config, prompts, schemas, model access, tools, agent and data are separate modules; only `llm.py` imports `anthropic` |
 | 6. Tracing | Working, locally and on the deployed app. Left: the trace of a failure we found, and what we changed because of it |
@@ -69,19 +70,13 @@ layers, frontend, evaluation set. Each is now an entry in `docs/DECISIONS.md` wi
 alternatives it beat, which is also the answer to "why not X?" at the defence. **A
 decision there is made, not tried**: it moves to "Done" here once it works in the code.
 
-One is still open. O2, O3 and O4 were decided on 18 Dec and are now D23 (two summary
+O1, the arrival time, was decided on 24 Dec: a formula measured from our own data (D27). O2, O3 and O4 were decided on 18 Dec and are now D23 (two summary
 tables in Git), D24 (a protocol written by the team, labelled synthetic) and D25 (the
 ceiling of D19 is 2 minutes, provisional until measured). None of them is built yet.
 
 | Open | Due | Blocks |
 |---|---|---|
-| O1 How the ETA is estimated | On hold until 20 Dec | The fleet simulation, the travel-time table |
-
-The former preference for O1, medians by zone pair, cannot be computed: the data has no
-vehicle positions. The team prefers a routing service called once and saved, so the demo
-makes no external request (D14), with distance at a fitted speed as the fallback. It is on
-hold by choice: the next steps do not need it, and the fleet simulation does, so it must be
-decided by 20 Dec. Options in `docs/DECISIONS.md`.
+| O5 How free words match the 30 call types | With the protocol | Eligibility (D9) |
 
 ## Next step
 
@@ -113,7 +108,11 @@ decided by 20 Dec. Options in `docs/DECISIONS.md`.
   Found while checking it, locally and on the deployed app: after recording an incident the
   assistant offers to propose units, which no tool can do yet. Look again once the fleet tools exist.
 
-**Next — decide O1, and how an incident gets its zone**, which the fleet simulation needs.
+- **Location search (D28, D29) — built 24 Dec.** An incident now has a neighborhood, which
+  the arrival time needs. Seen while measuring it: the assistant sometimes asks for a
+  confirmation when only the spelling differed, which costs one message and is the safe side.
+
+**Next — the arrival time (D27) and the zone table (D23).**
 
 **The plan to the deadline (agreed 18 Dec).** The slice proved that the pieces connect, the
 risk §10.2 of the proposal put first; what is left is ordered so that each step has what it
@@ -123,7 +122,7 @@ reads.
 |---|---|---|
 | 18 Dec | Publication (D26): the key behind a password — **done** | The public demo works |
 | 19–20 Dec | Tracing (`tracing.py`, Langfuse) | On before the fleet tools, so the failures found while building them are traced (component 6) |
-| 20 Dec | Decide O1; the D23 tables and the travel-time table (one day at most) | Everything the simulation reads |
+| 20 Dec | Decide O1 (**done 24 Dec**, D27); the D23 tables | Everything the simulation reads |
 | 21–24 Dec | Simulated fleet, fleet tools, protocol document (D24) and `protocol.py`, `DispatchRecommendation` | The core of the project, about four days |
 | 25–27 Dec | Evaluation set, 12 cases (D15), and the measured ceiling (D25) | Needs the recommendations working |
 | 28–31 Dec | `docs/ARCHITECTURE.md`, README, finishing | |

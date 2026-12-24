@@ -9,17 +9,87 @@ A tool never raises into the conversation (D11): a failure comes back as a
 result with "status": "error", worded so the model can act on it.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
-from secondsmatter.schemas import INCIDENT_DRAFT_SCHEMA, IncidentDraft
+from secondsmatter.places import Place, find_places
+from secondsmatter.schemas import FIND_LOCATION_SCHEMA, INCIDENT_DRAFT_SCHEMA, IncidentDraft
 
 
 @dataclass
 class ConversationState:
     """What is known in one conversation. Tools write here and later tools read
-    from here. Not frozen, because a conversation changes as it goes."""
+    from here. A tool puts a new value in a field and never edits the old one, so
+    that agent.py can undo a turn by keeping the earlier values.
+
+    `place` is where the incident is, or None while that is not known. `offered`
+    holds every place find_location has returned, by id.
+    """
 
     incident: IncidentDraft | None = None
+    place: Place | None = None
+    offered: dict[str, Place] = field(default_factory=dict)
+
+
+FIND_LOCATION_TOOL = {
+    "name": "find_location",
+    "description": (
+        "Search the official list of San Francisco corners, addresses, public buildings, "
+        "parks and neighborhoods. Call it before extract_incident whenever a location is "
+        "given or corrected. Give street and cross_street for a corner, street and "
+        "house_number for an address, or place_name for anything with a name. If nothing "
+        "fits, search again with another spelling or another part of what was said."
+    ),
+    "strict": True,
+    "input_schema": FIND_LOCATION_SCHEMA,
+}
+
+
+def find_location(tool_input: dict, state: ConversationState) -> dict:
+    """Search for the place that was said, and remember what was offered (D29).
+
+    Returns the result the model reads next:
+    - "found": the candidates, best first, each with its id and neighborhood, and
+      whether the name is exact or only similar.
+    - "not_found": nothing fits, so the model should try again or ask.
+    - "error": the search was incomplete, for example a street with nothing else.
+    """
+    street = (tool_input.get("street") or "").strip()
+    cross_street = (tool_input.get("cross_street") or "").strip()
+    name = (tool_input.get("place_name") or "").strip()
+    house_number = tool_input.get("house_number")
+    if not name and not (street and (cross_street or house_number is not None)):
+        return {
+            "status": "error",
+            "error": "Give street with cross_street or house_number, or give place_name.",
+        }
+
+    found = find_places(street, cross_street, house_number, name)
+    if not found:
+        return {
+            "status": "not_found",
+            "note": (
+                "No such place on the list. Try another spelling once, then ask the "
+                "dispatcher for the nearest corner. Do not guess the neighborhood."
+            ),
+        }
+
+    state.offered = {**state.offered, **{place.place_id: place for place in found}}
+    return {
+        "status": "found",
+        "candidates": [
+            {
+                "place_id": place.place_id,
+                "place": place.name,
+                "neighborhood": place.neighborhood,
+                "match": "exact" if place.exact else "similar",
+            }
+            for place in found
+        ],
+        "note": (
+            "Use a candidate only if it clearly is the place that was said. If several "
+            "fit equally, or none does, ask the dispatcher which one."
+        ),
+    }
 
 
 EXTRACT_INCIDENT_TOOL = {
@@ -27,8 +97,8 @@ EXTRACT_INCIDENT_TOOL = {
     "description": (
         "Record the incident the dispatcher is describing, as a structured draft. "
         "Call it when the dispatcher describes a new incident, and again when they "
-        "correct one: the new draft replaces the old. Record only what the "
-        "dispatcher said. The result lists any field still missing; ask the "
+        "correct one: the new draft replaces the old, so send every field again. "
+        "Record only what the dispatcher said. The result lists any field still missing; ask the "
         "dispatcher for it rather than guessing."
     ),
     # Strict tool use (D20): the API guarantees the input matches input_schema.
@@ -41,36 +111,61 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
     """Store the draft in the conversation state and report what is missing.
 
     Returns the result the model reads next:
-    - "recorded": the draft, and the fields still missing (only `priority` can
-      be, since the others are required). A missing priority comes with a note
-      telling the model to ask, because inferring it is a clinical judgement
-      the project does not make (D18).
+    - "recorded": the draft, the place it was matched to, and what is still
+      missing: the place, the priority, or both. Each comes with a note telling
+      the model to ask. Inferring a priority is a clinical judgement the project
+      does not make (D18), and a guessed place would make every arrival time
+      wrong (D29).
     - "error": what was wrong. The earlier draft, if any, is kept.
+
+    The model may only use a place_id that find_location returned in this
+    conversation, so it cannot invent a place.
     """
     try:
         draft = IncidentDraft.from_input(tool_input)
     except ValueError as problem:
         return {"status": "error", "error": str(problem)}
 
-    state.incident = draft
+    if draft.place_id is not None and draft.place_id not in state.offered:
+        return {
+            "status": "error",
+            "error": "Unknown place_id. Call find_location and use an id it returns.",
+        }
 
-    result = {"status": "recorded", "incident": asdict(draft), "missing": []}
+    state.incident = draft
+    state.place = state.offered.get(draft.place_id)
+
+    missing, notes = [], []
+    if state.place is None:
+        missing.append("place")
+        notes.append(
+            "The location is not matched to a real place. Use find_location, or ask the "
+            "dispatcher for the nearest corner; do not guess the neighborhood."
+        )
     if draft.priority is None:
-        result["missing"].append("priority")
-        result["note"] = (
+        missing.append("priority")
+        notes.append(
             "Priority was not stated. Ask the dispatcher for it; do not infer it "
             "from the description."
         )
+    result = {
+        "status": "recorded",
+        "incident": asdict(draft),
+        "place": asdict(state.place) if state.place else None,
+        "missing": missing,
+    }
+    if notes:
+        result["note"] = " ".join(notes)
     return result
 
 
 # Every tool the model is offered, in a fixed order. Built once and sent unchanged
 # on every request: Haiku 5.5 checks that the tools did not change under its
 # earlier reasoning, and may reject the request if they did.
-TOOLS = [EXTRACT_INCIDENT_TOOL]
+TOOLS = [FIND_LOCATION_TOOL, EXTRACT_INCIDENT_TOOL]
 
 # The Python function behind each tool name.
-_FUNCTIONS = {"extract_incident": extract_incident}
+_FUNCTIONS = {"find_location": find_location, "extract_incident": extract_incident}
 
 
 def run_tool(name: str, tool_input: dict, state: ConversationState) -> dict:

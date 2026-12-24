@@ -54,7 +54,7 @@ Every member must be able to defend every line at the defence, including AI-writ
 The root holds only `README.md`, `CLAUDE.md`, `streamlit_app.py`, `pyproject.toml`,
 `uv.lock`, `.env.example` and `.gitignore`. Code in `src/secondsmatter/`, tests in
 `tests/`, exploration in `notebooks/`, docs in `docs/` (course PDFs in `docs/reference/`),
-local data in `data/` (never in Git, except the two summary tables of D23). Add a file or module only when a feature needs it,
+local data in `data/` (never in Git, except the small files of D23). Add a file or module only when a feature needs it,
 and announce every new one. No empty placeholders.
 
 ```bash
