@@ -21,6 +21,8 @@ class Settings:
     llm_model: str
     has_api_key: bool
     has_app_password: bool
+    tracing_on: bool
+    trace_content: bool
 
 
 def get_settings() -> Settings:
@@ -34,6 +36,10 @@ def get_settings() -> Settings:
         llm_model=LLM_MODEL,
         has_api_key=_is_set("ANTHROPIC_API_KEY"),
         has_app_password=_is_set("APP_PASSWORD"),
+        # Both keys, or tracing stays off. Words are recorded only on an explicit
+        # "true", so a deployment that forgot the setting sends none (D10).
+        tracing_on=_is_set("LANGFUSE_PUBLIC_KEY") and _is_set("LANGFUSE_SECRET_KEY"),
+        trace_content=os.environ.get("TRACE_CONTENT", "").strip().lower() == "true",
     )
 
 

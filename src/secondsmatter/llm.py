@@ -15,6 +15,7 @@ from functools import lru_cache
 import anthropic
 from anthropic.types import Message, MessageParam, ToolParam
 
+from secondsmatter import tracing
 from secondsmatter.config import get_settings
 from secondsmatter.prompts import SYSTEM
 
@@ -50,7 +51,9 @@ def _client() -> anthropic.Anthropic:
     # It must run BEFORE the client is built, or the SDK looks for the key too
     # early and does not find it.
     get_settings()
-    return anthropic.Anthropic()
+    # The SDK would also record a trace step of its own, so every request would be
+    # counted twice: tracing.py already records it.
+    return anthropic.Anthropic(open_telemetry=False)
 
 
 def send(messages: list[MessageParam], tools: list[ToolParam]) -> Message:
@@ -66,15 +69,19 @@ def send(messages: list[MessageParam], tools: list[ToolParam]) -> Message:
     itself, which is the behaviour D11 describes, so we add no retry loop. What
     still fails after that is raised as ModelError.
     """
+    model = get_settings().llm_model
     try:
-        return _client().messages.create(
-            model=get_settings().llm_model,
-            max_tokens=MAX_TOKENS,
-            system=SYSTEM,
-            tools=tools,
-            messages=messages,
-            output_config={"effort": EFFORT},
-        )
+        with tracing.model_call(model, messages) as step:
+            reply = _client().messages.create(
+                model=model,
+                max_tokens=MAX_TOKENS,
+                system=SYSTEM,
+                tools=tools,
+                messages=messages,
+                output_config={"effort": EFFORT},
+            )
+            tracing.model_result(step, reply)
+        return reply
     # Most specific first: AuthenticationError is a kind of APIStatusError, and
     # Python uses the first `except` that matches.
     except anthropic.AuthenticationError as error:

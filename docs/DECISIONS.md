@@ -180,13 +180,12 @@ justifies it. The rule is quoted in the recommendation.
 - *A separate `lookup_protocol_rule` tool* — a sixth tool the model might not call, which
   would make the citation optional. Folding it into `list_available_units` makes it certain.
 
-### D10 — Tracing: Langfuse Cloud EU, content off in production, kept 30 days
+### D10 — Tracing: Langfuse Cloud EU, content off in production, deleted after the defence
 
-**Decided** 4 Dec 2026 · not yet tried · §5.8, §6.4
+**Decided** 4 Dec 2026 · working locally since 24 Dec, not yet on the deployed app · §5.8, §6.4
 
 **Why.** Hosted, so the deployed application can send traces with no collector to run; an EU
-region, for a project written under GDPR; a free tier that fits a student project. Thirty
-days covers the project and the defence.
+region, for a project written under GDPR; a free tier that fits a student project.
 
 Two settings decide what a trace holds. `LANGFUSE_TRACING_ENVIRONMENT` is `production` on
 the deployed application and `development` on our machines, so a demonstration is never read
@@ -203,6 +202,23 @@ is ours, and nothing is lost, because a failure seen in the deployment is reprod
 - *Not recording prompts* — would satisfy the letter of the requirement and remove the ability
   to debug, which is the point of it. It is the right default for an application carrying real
   people's messages, which is why the condition above is written down rather than assumed.
+
+**Changed 24 Dec 2026: "kept 30 days" was wrong.** This entry and §5.8 of the proposal said
+traces are kept for 30 days. On Langfuse's free plan, 30 days is how far back we can *see*;
+older traces are hidden, not deleted, and automatic deletion is a paid feature. So we delete
+the Langfuse project by hand after the defence. The 30-day window still covers it only if the
+defence is within 30 days of the traces we want to show; otherwise we record them again.
+
+**How it is built (24 Dec 2026).** `tracing.py` is the only module that imports `langfuse`.
+The turn is opened in `agent.py`, each model request in `llm.py`. Three points to defend:
+
+- *Off without keys, and no words without an explicit `true`.* A forgotten setting on the
+  deployed app records less, never more.
+- *An error is recorded by its type, never its message.* Left alone, the SDK records the
+  message, which can quote what the dispatcher wrote even with content off.
+- *The `anthropic` SDK's own tracing is switched off*, or each request is counted twice.
+
+The version is 5.1.0, the one the handbook pins, not the newest.
 
 ### D11 — Failures: transient ones retried twice, everything else returned to the agent
 
