@@ -84,7 +84,8 @@ def find_location(tool_input: dict, state: ConversationState) -> dict:
     else:
         note = (
             "Use a candidate only if it clearly is the place that was said. If several "
-            "fit equally, or none does, ask the dispatcher which one."
+            "fit equally, or none does, ask the dispatcher which one. If they differ only "
+            "in the ending (ST or AVE), use one only if the dispatcher wrote that ending."
         )
     return {
         "status": "found",

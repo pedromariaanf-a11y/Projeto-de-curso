@@ -49,8 +49,9 @@ that was offered can be recorded. It acts on nothing.
 }
 ```
 
-`match` is `"exact"` or `"similar"`. If anything fits exactly, only exact matches are
-returned. Results in the same neighborhood and within 300 m of each other are returned once,
+`match` is `"exact"` or `"similar"`. If a name fits, places that are only spelled like
+it are left out; a street with the same name and another ending (24th Street, 24th Avenue)
+is always offered too. Results in the same neighborhood and within 300 m of each other are returned once,
 so more than one candidate means that what was said is ambiguous. The `note` tells the model
 to use a single match without asking, except a place name that is only similar.
 

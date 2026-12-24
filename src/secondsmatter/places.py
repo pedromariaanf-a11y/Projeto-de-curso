@@ -36,6 +36,11 @@ FIELDS = [
 SIMILAR_ENOUGH = 0.72
 MAX_RESULTS = 6
 
+# What a street loses when only its ending differs (24TH AVE for "24th Street"). Small, so
+# that it still counts as the same name and is offered too: the model sometimes adds an
+# ending nobody said, and the other street must not disappear because of it.
+OTHER_ENDING = 0.01
+
 # Two results in the same neighborhood and closer than this count as the same spot: the
 # difference is about half a minute of driving, not worth a question to the dispatcher.
 SAME_SPOT_KM = 0.3
@@ -110,7 +115,8 @@ class _Places:
 
     def similar_streets(self, said: str) -> dict[str, float]:
         """Full street names that may be what was said, with a score up to 1. "24th"
-        scores 1 for both 24TH ST and 24TH AVE; "24th Street" only for the first.
+        scores 1 for both 24TH ST and 24TH AVE; "24th Street" scores 1 for the first and
+        a little less for the second.
 
         A number is never "similar" to another: 15TH and 5TH differ by one letter and are
         different streets."""
@@ -123,7 +129,7 @@ class _Places:
             score = SequenceMatcher(None, short, name).ratio()
             for street in self.streets[name]:
                 same_ending = said in (short, street)
-                scores[street] = score if same_ending else score - 0.1
+                scores[street] = score if same_ending else score - OTHER_ENDING
         return scores
 
 
@@ -172,7 +178,7 @@ def find_places(
     """Places that fit, best first: a corner (two streets), a house number on a street,
     or the name of a building, a park or a neighborhood.
 
-    When something fits exactly, only exact results are returned. Results at the same spot
+    When a name fits, results that are only spelled like it are left out. Results at the same spot
     are returned once, so several results mean several different places, and somebody has
     to be asked.
     """
@@ -200,9 +206,9 @@ def find_places(
                 scored.append((score, place))
 
     scored.sort(key=lambda item: (-item[0], len(item[1].name), item[1].place_id))
-    exact = [place for score, place in scored if score == 1]
-    similar = [replace(place, exact=False) for _, place in scored]
-    return _without_repeats(exact or similar)[:MAX_RESULTS]
+    same_name = [item for item in scored if item[0] >= 1 - OTHER_ENDING]
+    results = [replace(place, exact=score == 1) for score, place in same_name or scored]
+    return _without_repeats(results)[:MAX_RESULTS]
 
 
 # --- Building the list -------------------------------------------------------

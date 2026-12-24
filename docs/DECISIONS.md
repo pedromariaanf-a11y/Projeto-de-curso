@@ -728,13 +728,13 @@ say it, with misspellings:
 | Claude Haiku 5.5 names the zone | 50 | 15 | 25 |
 | Claude Opus 5.6 names the zone | 85 | 2 | 3 |
 | Haiku with `find_location`, first version | 83 | 6 | 1 |
-| **Haiku with `find_location`, the shipped code** | **88** | **1** | **1** |
+| **Haiku with `find_location`, the shipped code** | **87** | **2** | **1** |
 
 The wrong one is a corner on the border between two zones, and the assistant asked for a
 confirmation. The limits of the test: the sentences were written by a model, the 20 public
 places and the house numbers come from the same city lists we search, 90 is a small number, and
-the last improvement was made after reading the six questions of this same test, so 88 is an
-optimistic figure. Sentences written by the team are still to be tried.
+the last improvement was made after reading the six questions of this same test, so 87 is an
+optimistic figure; it also moves by one or two from run to run. Sentences written by the team are still to be tried.
 
 **When it does not ask (24 Dec).** Five of the six questions of the first version could not
 change the answer, so two rules removed them:
@@ -747,6 +747,13 @@ change the answer, so two rules removed them:
   result was in the right neighborhood every time (1,181 of 1,181). It does not hold for names
   of places, because "Oracle Park" is spelled like "Allyne Park", nor for numbered streets,
   where 55th is not a mistake for 5th.
+
+**A failure found and fixed (24 Dec).** Told "24th, número 1300", the assistant recorded 24th
+*Street* without asking in 2 of 24 ambiguous messages. Its search call showed why: the
+model had added "Street" itself, so the search returned one exact result, and the rule above
+accepted it. The search now always returns the street with the other ending too, and the model
+is told to use one only if the dispatcher wrote the ending.
+Afterwards it asked in 48 of 48, five of them with an ending the model had added.
 
 **Alternatives, and why not.**
 - *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person

@@ -34,8 +34,10 @@ def test_no_question_when_only_one_spot_fits(street, cross_street):
 def test_doubt_is_visible():
     assert not any(place.exact for place in find_places("Gough", "Suter"))
 
-    both = find_places("24th", house_number=1300)
-    assert {place.name for place in both} == {"1300 24TH ST", "1300 24TH AVE"}
+    # Also with an ending: the model sometimes adds one that nobody said.
+    for said in ("24th", "24th Street"):
+        both = find_places(said, house_number=1300)
+        assert {place.name for place in both} == {"1300 24TH ST", "1300 24TH AVE"}
 
     # A stadium that is not on the list, and a park that is only spelled like it.
     other = find_location({"place_name": "Oracle Park"}, ConversationState())
