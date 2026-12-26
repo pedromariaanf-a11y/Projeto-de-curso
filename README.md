@@ -52,6 +52,7 @@ uv run pytest
 | `src/secondsmatter/places.py` | Finds a real place and its neighborhood from what was said; also builds the list |
 | `src/secondsmatter/eta.py` | How long an ambulance takes to reach a place: the only source of arrival times |
 | `src/secondsmatter/simulation.py` | The simulated fleet: which ambulances are free, where they are, and sending one |
+| `src/secondsmatter/coverage.py` | How well the free ambulances cover the city, before and after sending one |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
 | `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response, fleet and zone tables; measures the travel time |
