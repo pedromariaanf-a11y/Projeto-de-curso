@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 
 from secondsmatter.places import Place, find_places
 from secondsmatter.schemas import FIND_LOCATION_SCHEMA, INCIDENT_DRAFT_SCHEMA, IncidentDraft
+from secondsmatter.simulation import Fleet, start_fleet
 
 
 @dataclass
@@ -22,12 +23,14 @@ class ConversationState:
     that agent.py can undo a turn by keeping the earlier values.
 
     `place` is where the incident is, or None while that is not known. `offered`
-    holds every place find_location has returned, by id.
+    holds every place find_location has returned, by id. `fleet` is the simulated
+    fleet of this conversation, which every conversation starts equal.
     """
 
     incident: IncidentDraft | None = None
     place: Place | None = None
     offered: dict[str, Place] = field(default_factory=dict)
+    fleet: Fleet = field(default_factory=start_fleet)
 
 
 FIND_LOCATION_TOOL = {

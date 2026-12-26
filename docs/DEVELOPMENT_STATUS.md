@@ -14,7 +14,7 @@ beat in `docs/DECISIONS.md` (the D numbers below).
 | 2. Conversational agent | **Partly.** The multi-turn chat works, also on the deployed app; there are no fleet tools to chain yet |
 | 3. Tools | **2 of 6.** `find_location` and `extract_incident` work; the four fleet tools are missing |
 | 4. Documents | **Not started.** The team writes the protocol (D24) |
-| 5. Layered architecture | **Mostly built.** `simulation.py`, `coverage.py` and `protocol.py` are missing |
+| 5. Layered architecture | **Mostly built.** `coverage.py` and `protocol.py` are missing |
 | 6. Tracing | **Working**, also on the deployed app. The traces of a failure we found and of its fix are in D29 |
 
 Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not required).
@@ -29,9 +29,11 @@ Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not r
   caller said, or asks (D29).
 - **Arrival time** (`eta.py`): a formula measured from the 2025 data (D27). The assistant
   does not use it yet.
-- **Data** (`data.py`): the 2025 incident, response and fleet tables, built locally, and the
-  zone table, which is in Git (D23).
-- **Tests:** 41, run on every push and pull request. None calls the API or sends a trace.
+- **Data** (`data.py`): the 2025 incident and response tables, built locally, and the fleet and
+  zone tables, which are in Git (D23).
+- **Simulated fleet** (`simulation.py`): 39 units on duty, 13 of them free, the same in
+  every conversation; sending one makes it busy (D30). No tool uses it yet, so it is not on screen.
+- **Tests:** 45, run on every push and pull request. None calls the API or sends a trace.
 
 ## Known limitations
 
@@ -40,27 +42,28 @@ Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not r
   call types in the data (O5 in `docs/DECISIONS.md`).
 - Whether Claude Haiku 5.5 picks the right tools is unmeasured until the evaluation set
   exists (D5).
-- Unit availability and start positions are not in the source, so we will set them and label
-  them as simulated.
+- Which units are free and where they are is simulated, for one typical afternoon. A sent unit
+  stays busy until the conversation ends (D30).
+- The simulated first ambulance arrives in 4.5 min on average, against 7.5 in the 2025 data
+  (priority 3, afternoon). The cause is not known (`notebooks/03_fleet_exploration.ipynb`).
 - The ambulance types (`MEDIC`, `BLS`, `PRIVATE`) and the meaning of priorities 2 and 3 are
   unconfirmed (`docs/DATA.md`).
 - The arrival time ignores hills, streets and traffic. Its typical error is 1.2 min for
   priority 3 and 3.1 min for priority 2 (D27).
 - After changing the API key in the Secrets, the deployed app must be rebooted.
 
-## Next step: the simulated fleet
+## Next step: coverage
 
-`simulation.py`: which ambulances exist, where they start, which are free, and what changes
-when one is sent. It needs the fleet table in Git, because the deployed app cannot read the
-local one (D23). Coverage, the fleet tools and the recommendation all depend on it.
+`coverage.py`: the coverage rate and the expected response time, before and after sending a
+unit (D3), and what a unit's absence costs the incidents of the next 70 minutes, which the
+ranking needs (D19).
 
 ## Plan to the deadline
 
-The fleet, its tools and the protocol were planned for 21–24 Dec and have not started.
+The fleet tools and the protocol were planned for 21–24 Dec and have not started.
 
 | Days | Step |
 |---|---|
-| 27 Dec | Simulated fleet |
 | 28 Dec | Coverage: the two indicators, before and after sending a unit (D3) |
 | 29 Dec | Protocol document and `protocol.py`, with the call types (D9, D24, O5) |
 | 30 Dec | The four fleet tools, the ranked options and the confirmation in the interface (D8, D19) |
