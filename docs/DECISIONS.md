@@ -54,7 +54,7 @@ left out, so the final delivery is judged against the narrower promise.
 
 ### D3 — Two indicators: coverage rate at a 10-minute threshold, and expected response time
 
-**Decided** 4 Dec 2026 · §5.5, §7.2
+**Decided** 4 Dec 2026, extended 26 Dec · in the code (`coverage.py`), no tool uses it yet · §5.5, §7.2
 
 **Why.** The trade-off the project exists to show has two sides: how fast this call is
 served, and what the next call loses. One number cannot carry both. Both are computed
@@ -65,6 +65,16 @@ before and after sending a unit, so the dispatcher sees the cost of the choice.
 - *Only the coverage rate* — says nothing about the incident in front of the dispatcher.
 - *A 90th-percentile response time* — closer to how real services are measured, but it needs
   a distribution per zone that our simulated fleet does not justify yet.
+
+**Extended 26 Dec 2026, when it was built.**
+- *The priority of future incidents is the mix of 2025:* of the 131,568 incidents that received an
+  ambulance, 53% were priority 3 and 47% priority 2. The travel time depends on the priority, and
+  nobody knows the next one. With only priority 3, coverage starts at 100% and hides the cost; with
+  only priority 2 (84%) it is too pessimistic. The choice changes little: in 200 random fleets, the
+  best unit for a priority 3 incident is the same in 95% of cases with the mix or with priority 3.
+- *The neighborhood hit hardest is shown too*, beyond what the proposal promised, because the city
+  average hides a local effect: sending `AM102` adds 0.5 min to the city and 9.5 to Sunset/Parkside.
+- *With no unit free*, coverage is 0% and the time is unknown. We do not invent a number.
 
 ### D4 — The safety boundary: recommend only, a person confirms
 
