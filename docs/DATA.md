@@ -61,6 +61,12 @@ The same command prints the travel time formula and its error (D27). The numbers
 hand into `TRAVEL_TIME` in `src/secondsmatter/eta.py`, because the application does not have the
 2025 tables.
 
+## The table of ambulances
+
+`data/sf_fleet.csv` has one row for each of the 124 ambulance units of 2025, the most used first.
+It is in Git and is built by the same command. The simulated fleet takes its identifiers and
+types from here (D30).
+
 ## The trap: rows are unit responses, not incidents
 
 Each row is **one unit sent to an emergency**, so several rows can describe the same
@@ -84,9 +90,12 @@ a smaller scale: 33,196 response rows for 16,374 incidents.
   its responses (median), so a "home area" cannot be derived; start positions must be
   simulated.
 - Care level belongs to the shift, not the vehicle: 53 of the 124 ambulance units switch
-  between ALS and non-ALS. `data/fleet_2025.parquet` therefore stores `als_share`.
+  between ALS and non-ALS. `data/sf_fleet.csv` therefore stores `als_share`.
 - 124 ambulance IDs appear in 2025, but about 66 are dispatched on a typical day (41 MEDIC,
   18 PRIVATE, 7 BLS). 27 IDs have fewer than 50 responses, some only one.
+- Those 66 work in shifts. **At one moment** far fewer are on duty: about 38 at 15:00, of which 14
+  free, and 13 at 05:00. This is an estimate (`notebooks/03_fleet_exploration.ipynb`): a unit counts
+  as on duty if it is busy, or worked in the last 3 hours and is sent again in the next 3.
 
 ## Unverified assumptions
 

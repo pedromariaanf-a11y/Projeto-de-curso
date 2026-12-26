@@ -411,7 +411,7 @@ as our assumption. The design does not change; the label does.
 
 ### D19 — The trade-off is minutes against minutes, with a ceiling urgency sets
 
-**Decided** 6 Dec 2026 · method only, the ceiling is provisional (D25) · §5.5, §10.3
+**Decided** 6 Dec 2026, changed 26 Dec · method only, the ceiling is provisional (D25) · §5.5, §10.3
 
 **Why.** Ranking a faster unit against a better-covered one needs the two sides to be
 comparable, and *minutes against percentage points* is not comparable: any exchange rate
@@ -452,6 +452,23 @@ where the call is.
 - *No rule: offer the fastest units and show coverage as information* — the most conservative
   option and genuinely defensible, and it costs the application the one thing it is for, which
   is proposing the slower unit when the arithmetic supports it.
+
+**Changed 26 Dec 2026: the benefit counts every incident that arrives while the unit is away.** The
+proposal (§5.5) counts only the next one. A unit is away for about 70 minutes, and from 15:00
+some 23 incidents need an ambulance in that time (`notebooks/03_fleet_exploration.ipynb`). The
+benefit is therefore the change in the expected response time, multiplied by 23.5. With 13 units free:
+
+| Incidents counted | A slower unit is better | It gains a minute or more |
+|---|---|---|
+| 1 (before) | 2.8% of incidents | 0% |
+| Half of them | 45% | 9% |
+| **All 23.5** | **61%** | **29%** |
+
+- *Why not one:* the application would nearly always say "the closest", with a fleet of any size.
+- *Known limit:* it is an upper estimate, because it keeps the other units as they are for 70
+  minutes. It is shown to the dispatcher as an estimate.
+- *What protects this patient:* the ceiling does not change. However much the others would gain, an
+  alternative arrives at most 2 minutes later, and a person confirms.
 
 **What would change it.** A published source that does state this trade-off. We have not
 found one, and its absence is the gap §4 claims the project fills.
@@ -560,7 +577,7 @@ it does not vary from one answer to the next.
 
 ### D23 — Two small summary tables are committed to Git
 
-**Decided** 18 Dec 2026 · was O3 · zone table built, fleet table not yet in Git · §6.3
+**Decided** 18 Dec 2026 · was O3 · both in Git · §6.3
 
 **Why.** `data/` is not in Git (D14), so the deployed application has no data to read. Two
 summaries, built by `data.py` from the 2025 snapshot, are committed as a documented exception
@@ -579,7 +596,7 @@ repository they live is settled when the code that writes them exists.
 
 **Changed 24 Dec 2026: a third file, and the place for all of them.** `data/sf_places.csv`
 (17,674 rows, 1.3 MB) is the list that `find_location` searches (D29). The committed files
-stay in `data/` (the zone table is `sf_zones.csv`), each one named as an exception in `.gitignore`.
+stay in `data/` (`sf_zones.csv` and `sf_fleet.csv` are the other two), each one named as an exception in `.gitignore`.
 
 **Alternatives, and why not.**
 - *Build the snapshot at first run on the deployed app* — keeps Git clean, and makes the
@@ -838,6 +855,25 @@ outside service. We added it because the tests showed the model could not fill t
 
 **Related work.** SentinelAI, a research system for 911 data (arXiv 2603.24856), looks for a
 place in the same order: first a curated list of local places, then map services.
+
+### D30 — The fleet is one typical afternoon: 39 units on duty, 13 free
+
+**Decided** 26 Dec 2026 · in the code (`simulation.py`), no tool uses it yet · §5.5
+
+**Why.** The source has no shifts, availability or positions, so we set them, as close to the data
+as it allows (`notebooks/03_fleet_exploration.ipynb`).
+- *How many:* the medians at 15:00, by type. This is an estimate; days vary from 7 to 20 free.
+- *Which:* the most used units of each type, and a random draw of which ones are free.
+- *Where:* a neighborhood drawn by its incidents, then a street corner in it. The order from fast
+  to slow neighborhoods is closer to reality than with equal chances (0.68 against 0.59).
+- *Always the same:* the draw has a fixed seed, so a demo and a test can be repeated.
+
+**Alternatives, and why not.**
+- *66 units, those of a typical day* — they work in shifts and are never all there at once.
+- *The number of the current hour* — the same demo would change with the time of day.
+- *A fleet arranged so that the closest unit is a bad choice* — it would prove nothing. The effect
+  appears in ordinary draws, and we report how often.
+- *Start at the centre of the neighborhood* — in 98% of draws two units share one point.
 
 ---
 

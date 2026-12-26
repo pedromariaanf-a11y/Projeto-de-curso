@@ -328,7 +328,7 @@ def measure_travel_time(trips: pd.DataFrame) -> dict:
 
 
 def build_tables(year: int, data_dir: Path = DATA_DIR) -> dict:
-    """Raw file -> incidents, responses and fleet Parquet files, and the zone table as CSV.
+    """Raw file -> incidents and responses as Parquet files, fleet and zones as CSV files.
 
     The quality counts and the travel time are saved in the info file and returned."""
     raw_path = data_dir / f"sf_ems_{year}_raw.parquet"
@@ -338,7 +338,9 @@ def build_tables(year: int, data_dir: Path = DATA_DIR) -> dict:
     incidents, responses, quality = make_tables(pd.read_parquet(raw_path))
     incidents.to_parquet(data_dir / f"incidents_{year}.parquet", index=False)
     responses.to_parquet(data_dir / f"responses_{year}.parquet", index=False)
-    make_fleet(responses).to_parquet(data_dir / f"fleet_{year}.parquet", index=False)
+    make_fleet(responses).round({
+        "als_share": 3, "median_minutes_to_on_scene": 1, "median_minutes_busy": 1,
+    }).to_csv(data_dir / "sf_fleet.csv", index=False, lineterminator="\n")
     make_zones(incidents, responses).to_csv(
         data_dir / "sf_zones.csv", index=False, lineterminator="\n"
     )

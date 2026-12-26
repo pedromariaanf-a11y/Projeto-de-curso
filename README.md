@@ -51,6 +51,7 @@ uv run pytest
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
 | `src/secondsmatter/places.py` | Finds a real place and its neighborhood from what was said; also builds the list |
 | `src/secondsmatter/eta.py` | How long an ambulance takes to reach a place: the only source of arrival times |
+| `src/secondsmatter/simulation.py` | The simulated fleet: which ambulances are free, where they are, and sending one |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
 | `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response, fleet and zone tables; measures the travel time |
@@ -87,7 +88,7 @@ This filters on `received_dttm` within the calendar year, requests a fixed list 
 | `sf_ems_2025_info.json` | Source, filter, columns, extraction time, latest `data_as_of`, quality checks |
 | `responses_2025.parquet` | One row per **unit sent**: times, unit type, durations in minutes |
 | `incidents_2025.parquet` | One row per **incident** (demand): call type, location, units and ambulances sent |
-| `fleet_2025.parquet` | One row per **ambulance unit**: type, responses, share with advanced care, median durations |
+| `sf_fleet.csv` | One row per **ambulance unit**: type, responses, share with advanced care, median durations (in Git) |
 | `sf_zones.csv` | One row per **neighborhood**: centre, incidents with an ambulance, median minutes to the scene (in Git) |
 
 Source rows are unit responses, so demand is counted in `incidents`, never in `responses`.
