@@ -1,87 +1,72 @@
-# SecondsMatter — Instructions for Claude Code
+# SecondsMatter
 
-## Project
+NOVA IMS BSc Data Science capstone (2026/2027, team of four): an AI decision-support
+prototype for simulated ambulance dispatch, deployed on Streamlit. Final submission:
+3 Jan 2027, 23:59. Every member must be able to defend every line, AI-written code included.
 
-SecondsMatter is a NOVA IMS BSc Data Science capstone project (2026/2027, four-person
-team): an AI-powered decision-support prototype for emergency resource planning and
-dispatch. The team are students learning while they build it. The project is at an early
-stage — most design choices are still open.
+**Start here:** read `docs/DEVELOPMENT_STATUS.md` for the current state and next step.
+Course requirements are in `docs/COURSE.md`, and the PDFs in `docs/reference/` override it.
 
-**Safety boundary:** this is an academic simulation, not a real dispatch system. It must
-not send real dispatch instructions, determine clinical priority, claim operational
-readiness, or present synthetic results as real-world performance. Simulated information
-is labelled as such, and a human stays in control of every simulated decision. Tell users
-they are interacting with AI; process no identifiable patient data.
+## Safety boundary
 
-## How to work with the team
+This is an academic simulation. It never sends real dispatch instructions, judges clinical
+priority, or presents simulated results as real performance. Simulated values are labelled,
+a person confirms every simulated dispatch, users are told they are talking to an AI, and
+no identifiable patient data is processed.
 
-1. **Recommend the next step.** Name the single best next step, why it is the best one
-   now, and what is deliberately left for later. Wait for agreement before starting it.
-2. **Explain before doing.** Say which files will change, the approach, and any new
-   concept in plain language. Explain a technical term the first time it is used.
-3. **One small step at a time.** Small enough to review and understand. Never chain
-   steps without checking in. Stop after each step.
-4. **Explain the code.** The main idea, the key functions, and why this design. Comments
-   only where the logic is not obvious.
-5. **Close each step.** What changed, how to run or test it, what to understand in order
-   to defend it, and the recommended next step.
+## Working with Pedro
 
-Every member must be able to defend every line at the defence, including AI-written code.
+- **One agreement per feature.** Before starting, explain the plan: what it does, which
+  files change, how it will be tested. After a yes, build the whole feature with its tests,
+  then stop. Recommend the next feature, but do not start it.
+- **Decide and justify.** Make the design choices yourself and tell Pedro which ones and
+  why. Ask first only if a choice changes the safety boundary, the scope promised in §7 of
+  the proposal, or a decision already in `docs/DECISIONS.md`.
+- **Challenge.** If Pedro's idea has a better alternative or a flaw, say so with the reason
+  before building it.
+- **Teach what is new.** Explain each concept from zero the first time it appears, in plain
+  language. Do not repeat what was already explained.
+- **Close each feature** with what changed, how to run and test it, the known limitations,
+  and a walk through the main functions in the order they run, with links to the lines.
+- **Stay in scope.** Report problems found elsewhere at the end; do not fix them unasked.
+- Reply in Portuguese when Pedro writes in Portuguese. Code, docs and commits are in English.
 
-## How to plan
+## Code rules
 
-- Plan the next step, not the project. Choose the smallest increment that makes something
-  work end to end.
-- **Do not record decisions about the future in this file.** When a choice comes up,
-  present the options and the trade-offs and let the team decide. Write the decision in
-  `docs/DECISIONS.md` — the choice, why, and **why not the alternatives**, because the
-  defence asks for both — and record it in `docs/DEVELOPMENT_STATUS.md` once it works.
-- Ask when unsure. Never invent a course requirement or assume the instructor approved
-  something.
-- The course documents in `docs/reference/` take precedence over this file.
-- Dates: the technical proposal was delivered 6 Dec 2026; the final submission is due
-  3 Jan 2027. Details in `docs/COURSE.md`. The delivered proposal
-  (`docs/SecondsMatter_TechnicalProposal.pdf`) is never edited, and its §7 and §8 are what
-  the final delivery is compared against.
-- Six components must exist by the end: AI integration, a conversational agent,
-  team-written tools, document reading, a layered architecture, and tracing. How each one
-  is built is open.
-- Prefer simple baselines, the fewest files, the least infrastructure. A small, complete,
-  well-tested application beats an ambitious broken one.
-
-## Repository
-
-The root holds only `README.md`, `CLAUDE.md`, `streamlit_app.py`, `pyproject.toml`,
-`uv.lock`, `.env.example` and `.gitignore`. Code in `src/secondsmatter/`, tests in
-`tests/`, exploration in `notebooks/`, docs in `docs/` (course PDFs in `docs/reference/`),
-local data in `data/` (never in Git, except the small files of D23). Add a file or module only when a feature needs it,
-and announce every new one. No empty placeholders.
+- Prefer the simplest version that works, in the fewest files. Announce every new file, and
+  add a dependency only when a feature uses it.
+- Only `llm.py` imports `anthropic` and only `tracing.py` imports `langfuse`. Prompt text
+  lives in `prompts.py`, the model ID in `config.py`. `streamlit_app.py` only renders.
+- A tool returns an error result and never raises. Document it in `docs/TOOLS.md` in the
+  same change.
+- Units are ranked by our code, never by the model.
+- Test the core logic only. Tests never call the API or send a trace.
+- Read `docs/DATA.md` before touching data code: a response row is a unit sent, not an incident.
+- Never commit secrets. Ask before paid resources, large downloads or destructive commands.
 
 ```bash
-uv sync                                  # create/update .venv
+uv sync                                  # install the locked environment
 uv run streamlit run streamlit_app.py    # run the app
 uv run pytest                            # run the tests
 ```
 
-Python 3.12, `uv` with a committed `uv.lock`, Streamlit, Anthropic Python SDK. Add a
-dependency only when a feature uses it.
+## Git
 
-## Working rules
+- Ask before every commit, push, pull request and merge.
+- Application code (`src/`, `streamlit_app.py`): one branch per feature, merged by pull
+  request once CI passes. Changes to docs or tests only go straight to `main` once the
+  tests pass locally.
+- Every push to `main` redeploys the public app. After merging code, check it there with
+  one message.
+- Short commit messages and pull request descriptions, with no AI co-author trailer.
 
-- **Git:** one branch per step, opened from `main` and merged back through a pull request
-  once the tests pass on CI (D17). Changes to docs or tests only, with no application code,
-  go straight to `main` once `uv run pytest` passes locally. `main` stays runnable, and nothing is left on a branch at a
-  deadline. Pull before starting. Short commit messages in English, with no AI co-author
-  trailer. Ask in chat before committing, pushing, opening a pull request or merging.
-- **Language:** code, docs and commit messages in English. Reply in Portuguese when a
-  team member writes in Portuguese.
-- Inspect the repo before changing it; don't assume files exist.
-- Credentials come from environment variables; `.env.example` lists names only. Never
-  commit secrets or `.env`.
-- No destructive commands, paid resources or large downloads without approval.
-- Tests for the core deterministic logic, not for everything.
-- The data has non-obvious traps — response rows are not incidents. Read `docs/DATA.md`
-  before touching data code.
-- After each change, report which files changed, how to run or test them, what was
-  verified, and the known limitations.
-- After each finished step, update `docs/DEVELOPMENT_STATUS.md`.
+## Documentation
+
+Keep it short: replace outdated text instead of adding to it.
+
+- `docs/DEVELOPMENT_STATUS.md`: done, limitations and next step only, no history. Update it
+  after each feature.
+- `docs/DECISIONS.md`: technical choices an examiner could question. About 15 lines each:
+  the choice, why, and why not the alternatives.
+- `docs/SecondsMatter_TechnicalProposal.pdf` is never edited. The delivery is compared
+  against its §7 and §8.
