@@ -78,7 +78,7 @@ before and after sending a unit, so the dispatcher sees the cost of the choice.
 
 ### D4 — The safety boundary: recommend only, a person confirms
 
-**Decided** 4 Dec 2026 · §3, §4, §5.5
+**Decided** 4 Dec 2026 · working since 27 Dec, in tests and with the real model · §3, §4, §5.5
 
 **Why.** The Week 3 proposal asked the instructor whether any automated action was
 acceptable and received no written answer. With lives in the scenario, the conservative
@@ -89,6 +89,14 @@ before it runs, and the model never assesses clinical priority.
 - *Auto-dispatch of the top option in the demonstration* — more impressive for thirty
   seconds, indefensible for the rest of the defence, and outside the project's own safety
   boundary.
+
+**How it is built (27 Dec 2026).** The model can only *ask* for `confirm_dispatch`. The loop stops
+there, and the page shows the unit, its minutes and its cost, with Confirm and Cancel. `run_tool()`
+refuses the tool without a confirmation too, so the property does not depend on the loop alone. One
+confirmation sends one unit, and a dispatch that is not possible is refused without asking anyone.
+
+- *The model asks "are you sure?" in the chat* — the model would then decide what counts as a yes.
+- *A "send" button on each option* — a second way to send, with its own checks to defend.
 
 ---
 
@@ -153,7 +161,7 @@ The system prompt and the tool descriptions do the steering instead.
 
 ### D8 — Five granular tools; only `confirm_dispatch` changes the simulated fleet, and it asks first
 
-**Decided** 4 Dec 2026 · not yet tried · §5.5
+**Decided** 4 Dec 2026 · working since 27 Dec · §5.5
 
 **Why.** Granular tools are what make a chained request visible: one dispatcher message
 produces five tool calls in one trace. One writing tool is the whole safety property in a
@@ -542,8 +550,8 @@ schema against the documented strict-mode rules before the API ever sees it.
   by line. With four fields the saving does not pay for it.
 - *A fifth field, `units_requested`* — dropped: no planned tool reads it.
 
-**Changed 24 Dec 2026: a fifth field, `place_id`** (D29), optional like the priority and
-reported as missing in the same way. The draft of §5.3 also promised `reported_at` and
+**Changed 24 Dec 2026: a fifth field, `place_id`** (D29), reported as missing in the same way as the
+priority. Since 27 Dec the model must always send it, with `null` when no place fits. The draft of §5.3 also promised `reported_at` and
 `confidence`. Neither is there: no planned tool reads the time, and a model's own score for
 its confidence is not evidence. What replaces it is checkable: an exact or a similar match,
 and a list of what is missing.
@@ -576,6 +584,10 @@ for, appends the results and asks again, until the model answers. Four rules sha
 - **SDK errors stop in `llm.py`.** It raises its own `ModelError`, so `agent.py` never
   imports `anthropic` (D12). The SDK has already retried transient failures twice (D11).
 
+**27 Dec 2026: a turn can also pause.** When a dispatch waits for a person (D4), what was done so far
+is kept, and the decision starts a turn of its own. If that turn fails, everything goes back to the
+question, the unit included. In the traces a pause is not an error, and the decision has its own trace.
+
 The loop takes the function that talks to the model as an argument, so the tests replace
 it with a scripted fake. That is the only way they can run on CI, which has no API key.
 
@@ -585,6 +597,8 @@ it with a scripted fake. That is the only way they can run on CI, which has no A
 - *Undoing the messages but not the state* — the first version of this design. A draft
   recorded by a tool call in a failed turn would stay on screen while the model has no
   memory of it.
+- *Waiting for the person inside the loop* — Streamlit runs the page again on every click, so the
+  loop could not stay open. The question is kept in the conversation instead.
 - *No limit on rounds* — one misbehaving turn could spend the month's budget.
 - *Testing against the real API* — costs money, answers differently each time, and cannot
   run on CI. Whether the real model chooses well is the evaluation set's question (D15).
@@ -887,6 +901,16 @@ the model searched for "24th Street", which nobody had said:
 
 The first is a repetition: tracing was off in the test that found the failure, so the old code
 was run again until it failed (within 6 tries).
+
+**A second failure found and fixed (27 Dec).** With "Chest pain at Mission Street and 16th Street,
+priority 3." the turn failed 8 times in 20. The model asked for the search and recorded the incident in
+the same reply, before it knew the `place_id`, and then repeated the call without it until the limit of
+requests. `place_id` was optional, so nothing stopped it. It is now required, with `null` when no place
+fits: 20 of 20 answered, each in four requests.
+
+- *A clearer note when the place is missing* — measured, no better: the model still repeated the call.
+- *Telling it in the description to wait for the search* — 20 of 20 answered, but one of them still
+  repeated the call and used all eight requests.
 
 **Alternatives, and why not.**
 - *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person

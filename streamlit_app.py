@@ -13,7 +13,7 @@ import streamlit as st
 # the package when only the code had changed, so a new page met old modules (D13).
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from secondsmatter.agent import Conversation, run_turn
+from secondsmatter.agent import Conversation, resolve_pending, run_turn
 from secondsmatter.config import get_settings, password_matches
 
 # How each failed turn is worded on screen. The agent has already undone the
@@ -60,6 +60,19 @@ def show_option(option) -> None:
             f"City covered within 10 min if it leaves: **{option.coverage_after:.0%}**"
         )
         st.caption(option.reason)
+
+
+def show_request(request) -> None:
+    """The dispatch that waits for the dispatcher: which ambulance, how long, at what cost."""
+    lost = "unknown" if request.minutes_lost is None else f"{request.minutes_lost:.1f} min"
+    st.markdown(
+        f"**Send {request.unit_id} ({request.unit_type}) to {request.place}?**  \n"
+        f"Arrives in **{request.eta_minutes:.1f} min** (estimate)  \n"
+        f"The other incidents lose **{lost}** (estimate)  \n"
+        f"City covered within 10 min: from **{request.coverage_before:.0%}** to "
+        f"**{request.coverage_after:.0%}** (estimate)"
+    )
+    st.caption("Only the simulation changes. No real vehicle is sent.")
 
 
 if "conversation" not in st.session_state:
@@ -115,12 +128,39 @@ with chat_column:
         with st.chat_message(role):
             st.markdown(text)
 
-message = st.chat_input(
-    "Describe an incident (simulated)"
-    if chat_ready
-    else "The assistant is not configured (see the sidebar).",
-    disabled=not chat_ready,
-)
+# While a dispatch waits, the only way on is to confirm or cancel it (D4).
+pending = st.session_state.conversation.pending
+
+if not chat_ready:
+    hint = "The assistant is not configured (see the sidebar)."
+elif pending is not None:
+    hint = "Confirm or cancel the dispatch first."
+else:
+    hint = "Describe an incident (simulated)"
+message = st.chat_input(hint, disabled=not chat_ready or pending is not None)
+
+if pending is not None:
+    with chat_column, st.container(border=True):
+        show_request(pending.request)
+        confirm_column, cancel_column = st.columns(2)
+        confirmed = confirm_column.button("Confirm", type="primary", width="stretch")
+        cancelled = cancel_column.button("Cancel", width="stretch")
+
+        if confirmed or cancelled:
+            with st.spinner("The assistant is working..."):
+                result = resolve_pending(st.session_state.conversation, approved=confirmed)
+                if result.outcome in ("answered", "needs_confirmation"):
+                    decision = "Confirmed" if confirmed else "Cancelled"
+                    unit_id = pending.request.unit_id
+                    st.session_state.transcript += [
+                        ("user", f"_{decision}: send {unit_id} (simulated)_"),
+                        ("assistant", result.text or "_The assistant returned no text._"),
+                    ]
+                    st.rerun()
+            reason = result.text or FAILED_TURN_MESSAGES.get(
+                result.outcome, "The assistant could not answer."
+            )
+            st.error(f"Nothing was sent. {reason} You can decide again.")
 
 if message:
     with chat_column:
@@ -130,7 +170,12 @@ if message:
             with st.spinner("The assistant is working..."):
                 result = run_turn(st.session_state.conversation, message)
 
-            if result.outcome == "answered":
+            if result.outcome == "needs_confirmation":
+                st.session_state.transcript.append(("user", message))
+                if result.text:
+                    st.session_state.transcript.append(("assistant", result.text))
+                st.rerun()  # draws the question, and closes the message box
+            elif result.outcome == "answered":
                 answer = result.text or "_The assistant returned no text._"
                 st.markdown(answer)
                 st.session_state.transcript += [("user", message), ("assistant", answer)]
@@ -143,7 +188,7 @@ if message:
 # Drawn after the turn, so it shows what the turn just recorded.
 with draft_column:
     st.subheader("Incident draft")
-    st.caption("Recorded by the assistant from what you wrote. Nothing has been dispatched.")
+    st.caption("Recorded by the assistant from what you wrote.")
     state = st.session_state.conversation.state
     draft = state.incident
     if draft is None:
@@ -184,6 +229,8 @@ with draft_column:
         f"**{len(fleet.free)}** ambulances free, **{len(fleet.busy)}** busy. "
         f"City covered within 10 min (estimate): **{state.coverage.rate:.0%}**"
     )
+    for unit_id, place in state.sent:
+        st.markdown(f":green-badge[Sent in the simulation] **{unit_id}** to {place}")
     if state.unavailable:
         st.markdown(f"**Out of service, as you said:** {', '.join(state.unavailable)}")
     with st.expander("Where the free ambulances are"):

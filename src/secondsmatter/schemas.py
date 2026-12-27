@@ -97,11 +97,12 @@ INCIDENT_DRAFT_SCHEMA = {
             "type": "string",
             "description": "The location exactly as the dispatcher wrote it.",
         },
+        # Required, so that the model cannot record the incident before the search answers (D29).
         "place_id": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": (
                 "The place_id of the place find_location returned for this location. "
-                "Leave it out if no result clearly is the place that was said."
+                "Use null if no result clearly is the place that was said."
             ),
         },
         "summary": {
@@ -120,7 +121,7 @@ INCIDENT_DRAFT_SCHEMA = {
             ),
         },
     },
-    "required": ["call_type", "location_text", "summary"],
+    "required": ["call_type", "location_text", "summary", "place_id"],
     "additionalProperties": False,
 }
 
@@ -154,6 +155,18 @@ UNIT_IDS_SCHEMA = {
     "additionalProperties": False,
 }
 
+CONFIRM_DISPATCH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "unit_id": {
+            "type": "string",
+            "description": "The one unit the dispatcher asked to send.",
+        },
+    },
+    "required": ["unit_id"],
+    "additionalProperties": False,
+}
+
 
 @dataclass(frozen=True)
 class IncidentDraft:
@@ -163,7 +176,7 @@ class IncidentDraft:
     call_type: str
     location_text: str
     summary: str
-    place_id: str | None = None
+    place_id: str | None  # None while the place is not known
     priority: int | None = None
 
     @classmethod
@@ -174,7 +187,7 @@ class IncidentDraft:
         the draft feeds every later decision, and a wrong value caught here is
         cheaper than one caught by a dispatcher.
         """
-        for name in INCIDENT_DRAFT_SCHEMA["required"]:
+        for name in ("call_type", "location_text", "summary"):
             value = data.get(name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Missing required field: {name}")
@@ -215,3 +228,16 @@ class DispatchRecommendation:
     expected_response_after: float | None
     minutes_lost: float | None  # by the incidents that arrive while the unit is away
     protocol_rule: str
+
+
+@dataclass(frozen=True)
+class DispatchRequest:
+    """A dispatch that waits for a person: what the page shows beside Confirm and Cancel."""
+
+    unit_id: str
+    unit_type: str
+    place: str
+    eta_minutes: float
+    minutes_lost: float | None  # as in DispatchRecommendation
+    coverage_before: float
+    coverage_after: float

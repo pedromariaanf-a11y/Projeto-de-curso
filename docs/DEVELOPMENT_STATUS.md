@@ -12,7 +12,7 @@ beat in `docs/DECISIONS.md` (the D numbers below).
 |---|---|
 | 1. AI integration | **Working.** The model fills a validated `IncidentDraft` (D20) |
 | 2. Conversational agent | **Working.** A multi-turn chat that chains up to five tools in one message, and recomputes when something changes |
-| 3. Tools | **5 of 6.** `confirm_dispatch` is missing |
+| 3. Tools | **Working**, all six (`docs/TOOLS.md`) |
 | 4. Documents | **Working.** The protocol decides which ambulances may be sent, and its rule is quoted (D9, D24) |
 | 5. Layered architecture | **Built.** Every module exists |
 | 6. Tracing | **Working**, also on the deployed app. The traces of a failure we found and of its fix are in D29 |
@@ -41,11 +41,15 @@ Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not r
 - **Fleet tools and ranking** (`tools.py`, `ranking.py`): the assistant lists the ambulances that may
   go, times them, measures what the city loses, and shows up to three, ranked by our code (D32). It
   leaves out a unit the dispatcher says is out of service.
-- **Tests:** 102, run on every push and pull request. None calls the API or sends a trace.
+- **Confirmed dispatch** (`agent.py`, `tools.py`): when the dispatcher says to send a unit, the assistant
+  stops and the page asks. Only Confirm makes the unit busy, and only in the simulation (D4, D21).
+- **Tests:** 115, run on every push and pull request. None calls the API or sends a trace.
 
 ## Known limitations
 
-- The assistant cannot send a unit yet, not even in the simulation.
+- One dispatch at a time: asked for two units, the assistant sends the first and offers the second.
+- If one message describes the incident and asks to send, the assistant sometimes goes straight to the
+  confirmation and sometimes compares first and asks which unit.
 - One incident per conversation. The assistant says so when it is given a second one.
 - A corner on the border of two neighborhoods is offered twice, so the assistant asks which one it is
   (Ashton Avenue and Holloway Avenue).
@@ -65,17 +69,16 @@ Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not r
   priority 3 and 3.1 min for priority 2 (D27).
 - After changing the API key in the Secrets, the deployed app must be rebooted.
 
-## Next step: confirming a dispatch
+## Next step: `docs/ARCHITECTURE.md`
 
-`confirm_dispatch`, the only tool that changes the simulated fleet (D8). The agent loop stops before it
-runs, the page asks the dispatcher, and only a yes makes the unit busy (D4).
+The layers, the flow of one message and of one confirmed dispatch, and where each decision is made.
 
 ## Plan to the deadline
 
 | Days | Step |
 |---|---|
-| 28–30 Dec | `confirm_dispatch` and the confirmation in the interface (D4, D8) |
-| 31 Dec | `docs/ARCHITECTURE.md`, README, and the evaluation set if there is time |
+| 28–30 Dec | `docs/ARCHITECTURE.md` |
+| 31 Dec | README, and the evaluation set if there is time |
 | 1–3 Jan | Margin, a fresh-clone check by a member who has not set the project up, submission |
 
 If time runs out, the evaluation set goes first: it is the only item §7.2 of the proposal

@@ -7,18 +7,22 @@ tools is measured by the evaluation set (D15), not here.
 """
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
-from secondsmatter.agent import MAX_ROUNDS, Conversation, run_turn
+from secondsmatter.agent import MAX_ROUNDS, Conversation, resolve_pending, run_turn
 from secondsmatter.llm import ModelError
+from secondsmatter.places import Place
 from secondsmatter.schemas import IncidentDraft
+from secondsmatter.tools import run_tool
 
 INCIDENT = {
     "call_type": "Medical Incident",
     "location_text": "Market St and 5th St",
     "summary": "Adult collapsed on the pavement.",
+    "place_id": None,
     "priority": 2,
 }
 
@@ -218,3 +222,151 @@ def test_second_turn_sends_the_whole_earlier_conversation():
     sent = model.calls[0]["messages"]
     assert sent[: len(earlier)] == earlier
     assert sent[-1] == {"role": "user", "content": "Where was it again?"}
+
+
+# --- Confirming a dispatch: the loop stops, and a person decides (D4, D8) ----------
+
+
+def ready_conversation():
+    """A conversation whose incident is complete, at 5th and Market, with priority 2."""
+    conversation = conversation_with_one_turn()
+    conversation.state.place = Place(
+        "corner-1", "5TH ST / MARKET ST", "South of Market", 37.784, -122.408
+    )
+    return conversation
+
+
+def ask_to_send(conversation, *other_calls, unit_id="M556"):
+    """The dispatcher asks for a unit, and the model calls confirm_dispatch."""
+    call = tool_use("toolu_send", "confirm_dispatch", {"unit_id": unit_id})
+    model = FakeModel(reply("tool_use", *other_calls, call), reply("end_turn", text("Ok.")))
+    return run_turn(conversation, f"Send {unit_id}.", send=model), model
+
+
+# Break caught: the unit is sent because the model asked, without a person. This is the
+# central safety property of the project.
+def test_the_loop_stops_before_a_dispatch_and_nothing_changes():
+    conversation = ready_conversation()
+    fleet_before = conversation.state.fleet
+
+    result, model = ask_to_send(conversation)
+
+    assert result.outcome == "needs_confirmation"
+    assert len(model.calls) == 1  # the model was not asked again
+    assert conversation.state.fleet is fleet_before
+    assert conversation.pending.request.unit_id == "M556"
+    assert conversation.messages[-1]["role"] == "assistant"  # the call still has no answer
+
+
+# Break caught: another path to the tool sends a unit that nobody confirmed.
+def test_the_tool_itself_refuses_without_a_confirmation():
+    state = ready_conversation().state
+    fleet_before = state.fleet
+
+    result = run_tool("confirm_dispatch", {"unit_id": "M556"}, state)
+
+    assert result["status"] == "error"
+    assert state.fleet is fleet_before
+
+
+# Break caught: a person is asked to confirm something that cannot be done. AM213 is a BLS, which
+# may not go to a building on fire (Rule 1).
+@pytest.mark.parametrize(
+    ("unit_id", "call_type", "problem"),
+    [
+        ("M000", "Medical Incident", "not on duty"),
+        ("AM213", "Structure Fire / Smoke in Building", "Rule 1."),
+    ],
+)
+def test_an_impossible_dispatch_is_answered_without_asking_anyone(unit_id, call_type, problem):
+    conversation = ready_conversation()
+    conversation.state.incident = replace(conversation.state.incident, call_type=call_type)
+
+    result, model = ask_to_send(conversation, unit_id=unit_id)
+
+    assert result.outcome == "answered"
+    assert conversation.pending is None
+    [answer] = tool_results(model.calls[1]["messages"][-1])
+    assert problem in answer["content"]["error"]
+
+
+# Break caught: a message sent while a dispatch waits leaves the call without an answer, and the
+# API rejects every request after it.
+def test_no_message_is_accepted_while_a_dispatch_waits():
+    conversation = ready_conversation()
+    ask_to_send(conversation)
+    messages_before = list(conversation.messages)
+
+    with pytest.raises(ValueError, match="waiting"):
+        run_turn(conversation, "Hello?", send=FakeModel())
+
+    assert conversation.messages == messages_before
+
+
+# Break caught: a confirmed dispatch does not make the unit busy, or its result does not go back
+# under the id of the call, so the API rejects the next request.
+def test_a_confirmed_dispatch_makes_the_unit_busy_and_tells_the_model():
+    conversation = ready_conversation()
+    listing = tool_use("toolu_list", "list_available_units", {})
+    ask_to_send(conversation, listing)
+    model = FakeModel(reply("end_turn", text("M556 was sent in the simulation.")))
+
+    result = resolve_pending(conversation, approved=True, send=model)
+
+    assert result.outcome == "answered"
+    assert "M556" in conversation.state.fleet.busy
+    assert conversation.state.sent == (("M556", "5TH ST / MARKET ST"),)
+    assert conversation.pending is None
+    answers = tool_results(model.calls[0]["messages"][-1])
+    assert {answer["tool_use_id"] for answer in answers} == {"toolu_list", "toolu_send"}
+    assert answers[-1]["content"]["status"] == "sent_in_simulation"
+
+
+# Break caught: Cancel sends the unit anyway, or the model is not told and says that it went.
+def test_a_cancelled_dispatch_sends_nothing_and_tells_the_model():
+    conversation = ready_conversation()
+    fleet_before = conversation.state.fleet
+    ask_to_send(conversation)
+    model = FakeModel(reply("end_turn", text("Nothing was sent.")))
+
+    result = resolve_pending(conversation, approved=False, send=model)
+
+    assert result.outcome == "answered"
+    assert conversation.state.fleet is fleet_before
+    assert conversation.state.sent == ()
+    assert conversation.pending is None
+    [answer] = tool_results(model.calls[0]["messages"][-1])
+    assert answer["content"]["status"] == "declined"
+    assert answer["is_error"] is False
+
+
+# Break caught: the API fails after Confirm, and the unit stays busy while the page says that
+# nothing happened; or the question is lost and the conversation cannot go on.
+def test_a_failure_after_confirming_goes_back_to_the_question():
+    conversation = ready_conversation()
+    fleet_before = conversation.state.fleet
+    ask_to_send(conversation)
+    messages_before, pending = list(conversation.messages), conversation.pending
+
+    failed = resolve_pending(conversation, True, send=FakeModel(ModelError("No network.")))
+
+    assert failed.outcome == "model_error"
+    assert conversation.state.fleet is fleet_before
+    assert conversation.messages == messages_before
+    assert conversation.pending is pending
+
+    again = resolve_pending(conversation, True, send=FakeModel(reply("end_turn", text("Sent."))))
+    assert again.outcome == "answered"
+    assert "M556" in conversation.state.fleet.busy
+
+
+# Break caught: two dispatches in one reply are both sent with a single confirmation.
+def test_one_confirmation_sends_one_unit():
+    conversation = ready_conversation()
+    ask_to_send(conversation, tool_use("toolu_other", "confirm_dispatch", {"unit_id": "M510"}))
+    assert conversation.pending.request.unit_id == "M510"
+
+    resolve_pending(conversation, True, send=FakeModel(reply("end_turn", text("Sent."))))
+
+    assert [unit_id for unit_id, _ in conversation.state.sent] == ["M510"]
+    assert "M556" not in conversation.state.fleet.busy

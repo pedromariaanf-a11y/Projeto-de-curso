@@ -58,6 +58,13 @@ def test_schema_and_dataclass_describe_the_same_fields():
     assert set(INCIDENT_DRAFT_SCHEMA["required"]) == dataclass_required
 
 
+# Break caught: place_id becomes optional again. The model then records the incident before the
+# search has answered, and repeats the call without the place until the turn fails (D29).
+def test_the_model_always_has_to_say_which_place_it_is():
+    assert "place_id" in INCIDENT_DRAFT_SCHEMA["required"]
+    assert INCIDENT_DRAFT_SCHEMA["properties"]["place_id"]["type"] == ["string", "null"]
+
+
 # Break caught: the tool stops writing the draft into the conversation state,
 # which is what later tools will read.
 def test_complete_input_is_recorded_with_nothing_missing():
@@ -83,9 +90,8 @@ def test_complete_input_is_recorded_with_nothing_missing():
 @pytest.mark.parametrize(("field", "missing"), [("priority", "priority"), ("place_id", "place")])
 def test_what_was_not_stated_is_recorded_and_flagged(field, missing):
     state = searched_state()
-    incomplete = {k: v for k, v in COMPLETE_INPUT.items() if k != field}
 
-    result = extract_incident(incomplete, state)
+    result = extract_incident({**COMPLETE_INPUT, field: None}, state)
 
     assert result["status"] == "recorded"
     assert result["missing"] == [missing]

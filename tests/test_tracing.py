@@ -8,7 +8,9 @@ import pytest
 from opentelemetry.trace import StatusCode
 
 from secondsmatter import llm
-from secondsmatter.agent import Conversation, run_turn
+from secondsmatter.agent import Conversation, resolve_pending, run_turn
+from secondsmatter.places import Place
+from secondsmatter.schemas import IncidentDraft
 
 INCIDENT = {
     "call_type": "Medical Incident",
@@ -110,3 +112,27 @@ def test_a_failed_model_call_is_marked_without_the_error_text(monkeypatch, scrip
     assert root.status.status_code is StatusCode.ERROR
     assert root.status.description == "model_error"
     assert "Zebra" not in generation.to_json() + root.to_json()
+
+
+# Break caught: the pause for a person shows up as a failure in Langfuse, the decision is not
+# traced, or a declined dispatch cannot be told from one that was sent.
+@pytest.mark.parametrize(("approved", "message"), [(True, None), (False, "declined")])
+def test_a_dispatch_is_a_pause_and_then_a_decision(script, spans, approved, message):
+    script(
+        reply("tool_use", tool_use("confirm_dispatch", {"unit_id": "M556"})),
+        reply("end_turn", text("Ok.")),
+    )
+    conversation = Conversation()
+    conversation.state.incident = IncidentDraft("Medical Incident", "5th", "Fall.", None, 2)
+    conversation.state.place = Place("c-1", "5TH / MARKET", "South of Market", 37.784, -122.408)
+
+    assert run_turn(conversation, "Send M556.").outcome == "needs_confirmation"
+    _, pause = spans()
+    resolve_pending(conversation, approved)
+
+    tool, _, decision = spans()[2:]
+    assert pause.status.status_code is not StatusCode.ERROR
+    assert decision.parent is None  # a trace of its own, in the same conversation
+    assert decision.attributes["session.id"] == pause.attributes["session.id"]
+    assert tool.status.status_code is not StatusCode.ERROR
+    assert tool.attributes.get("langfuse.observation.status_message") == message
