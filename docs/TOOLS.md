@@ -81,7 +81,7 @@ it was matched to.
 
 | Name | Type | Required | Meaning |
 |---|---|---|---|
-| `call_type` | string | yes | The kind of incident, in the dispatcher's own words. |
+| `call_type` | string, one of 30 | yes | The type on the list (`CALL_TYPES`) that fits what was described; `Other` if none does (D31). |
 | `location_text` | string | yes | The location exactly as written. |
 | `place_id` | string | no | The id of the place `find_location` returned for it. Left out when none clearly fits. |
 | `summary` | string | yes | One short sentence. No names or other personal details. |
@@ -108,10 +108,11 @@ telling the model to ask the dispatcher rather than infer it (D18). In the same 
 | Cause | Result | State |
 |---|---|---|
 | A required field missing or blank | `{"status": "error", "error": "Missing required field: <name>"}` | earlier draft kept |
+| `call_type` not on the list | `{"status": "error", "error": "Field call_type is not on the list: <value>"}` | earlier draft kept |
 | `priority` not 2 or 3 | `{"status": "error", "error": "Field priority must be one of (2, 3), got <value>"}` | earlier draft kept |
 | `place_id` not returned by `find_location` in this conversation | `{"status": "error", "error": "Unknown place_id. ..."}` | earlier draft kept |
 
-Strict tool use should make the first two impossible; the checks stay because every later
-decision reads the draft. The third is the one that stops an invented place.
+Strict tool use should make the first three impossible; the checks stay because every later
+decision reads the draft. The last is the one that stops an invented place.
 
 **Tests:** `tests/test_tools.py`.

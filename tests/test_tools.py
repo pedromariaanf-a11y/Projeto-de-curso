@@ -17,7 +17,7 @@ from secondsmatter.tools import TOOLS, ConversationState, extract_incident
 UNSUPPORTED_KEYWORDS = {"minimum", "maximum", "minLength", "maxLength", "multipleOf", "oneOf", "not"}
 
 COMPLETE_INPUT = {
-    "call_type": "Medical incident",
+    "call_type": "Medical Incident",
     "location_text": "Market St and 5th St",
     "summary": "Adult collapsed on the pavement, not responding.",
     "place_id": "corner-1",
@@ -66,7 +66,7 @@ def test_complete_input_is_recorded_with_nothing_missing():
     assert result["status"] == "recorded"
     assert result["missing"] == []
     assert state.incident == IncidentDraft(
-        call_type="Medical incident",
+        call_type="Medical Incident",
         location_text="Market St and 5th St",
         summary="Adult collapsed on the pavement, not responding.",
         place_id="corner-1",
@@ -100,6 +100,7 @@ def test_what_was_not_stated_is_recorded_and_flagged(field, missing):
         ({k: v for k, v in COMPLETE_INPUT.items() if k != "location_text"}, "location_text"),
         ({**COMPLETE_INPUT, "location_text": "   "}, "location_text"),
         ({**COMPLETE_INPUT, "priority": 1}, "priority"),
+        ({**COMPLETE_INPUT, "call_type": "Car crash"}, "call_type"),
         ({**COMPLETE_INPUT, "place_id": "corner-999"}, "place_id"),
     ],
 )

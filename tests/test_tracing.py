@@ -11,7 +11,7 @@ from secondsmatter import llm
 from secondsmatter.agent import Conversation, run_turn
 
 INCIDENT = {
-    "call_type": "Medical incident",
+    "call_type": "Medical Incident",
     "location_text": "Zebra Street",
     "summary": "Adult collapsed.",
 }
