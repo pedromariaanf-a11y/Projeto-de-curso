@@ -1,8 +1,8 @@
 """The shape of the answers our code acts on.
 
 D6 says every answer the code acts on is schema-bound. This module holds the
-location search the model asks for, and the incident draft, which is written
-twice on purpose:
+input of each tool, and the recommendation, which our code fills and the model only
+reads (D32). The incident draft is written twice on purpose:
 
 - `INCIDENT_DRAFT_SCHEMA` is the JSON Schema the API reads. With strict tool use
   (D20) the model's tool input is guaranteed to match it.
@@ -124,6 +124,36 @@ INCIDENT_DRAFT_SCHEMA = {
     "additionalProperties": False,
 }
 
+LIST_UNITS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "unavailable_units": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": (
+                "Only when the dispatcher says that a unit cannot be sent, or can again: every "
+                "unit that is out of service now, or an empty list if none is. Leave it out "
+                "otherwise, and the earlier list is kept."
+            ),
+        },
+    },
+    "additionalProperties": False,
+}
+
+# The input of estimate_eta and of coverage_impact.
+UNIT_IDS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "unit_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "One or more unit ids that list_available_units returned.",
+        },
+    },
+    "required": ["unit_ids"],
+    "additionalProperties": False,
+}
+
 
 @dataclass(frozen=True)
 class IncidentDraft:
@@ -163,3 +193,25 @@ class IncidentDraft:
             place_id=data.get("place_id"),
             priority=priority,
         )
+
+
+@dataclass(frozen=True)
+class DispatchRecommendation:
+    """One ambulance shown to the dispatcher. Every value comes from `ranking.py` (D32).
+
+    `role` is "recommended", "alternative" (also worth it, or the fastest) or "comparison"
+    (not worth it, and `reason` says why). `minutes_lost` and `expected_response_after` are
+    None when no other unit would be free, because the wait is then unknown.
+    """
+
+    unit_id: str
+    unit_type: str
+    role: str
+    reason: str
+    eta_minutes: float
+    extra_minutes: float  # after the fastest eligible unit
+    accepted_delay: float  # how large extra_minutes may be for this incident
+    coverage_after: float  # share of incidents reached in time, from 0 to 1
+    expected_response_after: float | None
+    minutes_lost: float | None  # by the incidents that arrive while the unit is away
+    protocol_rule: str

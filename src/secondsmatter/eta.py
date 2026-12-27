@@ -21,12 +21,14 @@ TRAVEL_TIME = {
 
 @dataclass(frozen=True)
 class Ambulance:
-    """One unit of the simulated fleet and where it is now."""
+    """One unit of the simulated fleet and where it is now. The neighborhood is only for
+    people to read: every calculation uses the coordinates."""
 
     unit_id: str
     unit_type: str
     latitude: float
     longitude: float
+    neighborhood: str = ""
 
 
 def arrival_minutes(ambulance: Ambulance, place: Place, priority: int) -> float:

@@ -11,8 +11,20 @@ result with "status": "error", worded so the model can act on it.
 
 from dataclasses import asdict, dataclass, field
 
+from secondsmatter import coverage
+from secondsmatter.data import kilometres
+from secondsmatter.eta import arrival_minutes
 from secondsmatter.places import Place, find_places
-from secondsmatter.schemas import FIND_LOCATION_SCHEMA, INCIDENT_DRAFT_SCHEMA, IncidentDraft
+from secondsmatter.protocol import rules_for
+from secondsmatter.ranking import accepted_delay, eligible_arrivals, rank_options
+from secondsmatter.schemas import (
+    FIND_LOCATION_SCHEMA,
+    INCIDENT_DRAFT_SCHEMA,
+    LIST_UNITS_SCHEMA,
+    UNIT_IDS_SCHEMA,
+    DispatchRecommendation,
+    IncidentDraft,
+)
 from secondsmatter.simulation import Fleet, start_fleet
 
 
@@ -25,12 +37,27 @@ class ConversationState:
     `place` is where the incident is, or None while that is not known. `offered`
     holds every place find_location has returned, by id. `fleet` is the simulated
     fleet of this conversation, which every conversation starts equal.
+    `unavailable` holds the units the dispatcher said cannot be sent, and `options`
+    the ranked units on screen, empty until coverage_impact ranks them.
     """
 
     incident: IncidentDraft | None = None
     place: Place | None = None
     offered: dict[str, Place] = field(default_factory=dict)
     fleet: Fleet = field(default_factory=start_fleet)
+    unavailable: tuple[str, ...] = ()
+    options: tuple[DispatchRecommendation, ...] = ()
+
+    @property
+    def usable_fleet(self) -> Fleet:
+        """The fleet without the units the dispatcher said are out of service."""
+        free = tuple(unit for unit in self.fleet.free if unit.unit_id not in self.unavailable)
+        return Fleet(free, self.fleet.busy)
+
+    @property
+    def coverage(self) -> coverage.Coverage:
+        """How well the city is covered now."""
+        return coverage.measure_coverage(self.usable_fleet)
 
 
 FIND_LOCATION_TOOL = {
@@ -147,6 +174,7 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
 
     state.incident = draft
     state.place = state.offered.get(draft.place_id)
+    state.options = ()  # ranked for the earlier incident
 
     missing, notes = [], []
     if state.place is None:
@@ -173,13 +201,245 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
     return result
 
 
+def _incident_problem(state: ConversationState) -> str | None:
+    """What the fleet tools still need to know about the incident, or None if nothing."""
+    if state.incident is None:
+        return "No incident is recorded. Record it with extract_incident first."
+    if state.place is None:
+        return "The place of the incident is not known. Use find_location, or ask the dispatcher."
+    if state.incident.priority is None:
+        return "The priority was not stated. Ask the dispatcher for it; never infer it."
+    return None
+
+
+def _units_problem(unit_ids: list[str], state: ConversationState) -> str | None:
+    """Why these units cannot be measured, or None if all of them are free."""
+    if not unit_ids:
+        return "Give at least one unit in unit_ids."
+    free = {unit.unit_id for unit in state.usable_fleet.free}
+    for unit_id in unit_ids:
+        if unit_id in state.unavailable:
+            return f"{unit_id} is out of service, as the dispatcher said."
+        if unit_id in state.fleet.busy:
+            return f"{unit_id} is busy."
+        if unit_id not in free:
+            return f"{unit_id} is not on duty. Use an id from list_available_units."
+    return None
+
+
+def _unit_ids(names: list[str]) -> list[str]:
+    """The ids as the fleet writes them, each one once, in the order they were given."""
+    return list(dict.fromkeys(name.strip().upper() for name in names))
+
+
+def _rounded(value: float | None) -> float | None:
+    """One decimal for the model to read. The calculations use the exact values."""
+    return None if value is None else round(float(value), 1)
+
+
+LIST_AVAILABLE_UNITS_TOOL = {
+    "name": "list_available_units",
+    "description": (
+        "List the ambulances that are free and that the protocol allows for the recorded "
+        "incident, the closest first, with the rule that allows them. Call it when the incident "
+        "has a place and a priority, and again when the dispatcher says that a unit cannot be "
+        "sent, or can again. The units and where they are is simulated."
+    ),
+    "strict": True,
+    "input_schema": LIST_UNITS_SCHEMA,
+}
+
+
+def list_available_units(tool_input: dict, state: ConversationState) -> dict:
+    """The free units that may go to the recorded incident (D9).
+
+    Returns "ok" with the units, "none_available" with the reason, or "error". It
+    remembers which units the dispatcher said are out of service, but the fleet
+    does not change: only a confirmed dispatch does that (D8).
+    """
+    if problem := _incident_problem(state):
+        return {"status": "error", "error": problem}
+
+    if tool_input.get("unavailable_units") is not None:
+        unavailable = _unit_ids(tool_input["unavailable_units"])
+        on_duty = {unit.unit_id for unit in state.fleet.free} | set(state.fleet.busy)
+        if unknown := [unit_id for unit_id in unavailable if unit_id not in on_duty]:
+            return {"status": "error", "error": f"Not on duty: {', '.join(unknown)}."}
+        state.unavailable = tuple(unavailable)
+    state.options = ()  # ranked with the units that were free before
+
+    incident, place = state.incident, state.place
+    rules = rules_for(incident.call_type, incident.priority)
+    fleet = state.usable_fleet
+    arrivals = eligible_arrivals(fleet, place, rules, incident.priority)
+    result = {
+        "protocol_rule": rules.eligibility_rule,
+        "out_of_service": list(state.unavailable),
+        "free_but_not_allowed": [
+            {"unit_id": unit.unit_id, "unit_type": unit.unit_type}
+            for unit in fleet.free
+            if unit.unit_type not in rules.unit_types
+        ],
+    }
+    if not arrivals:
+        reason = (
+            "No ambulance is free."
+            if not fleet.free
+            else "The protocol does not allow any of the ambulances that are free."
+        )
+        return {"status": "none_available", "reason": reason, **result}
+    return {
+        "status": "ok",
+        "units": [
+            {
+                "unit_id": unit.unit_id,
+                "unit_type": unit.unit_type,
+                "neighborhood": unit.neighborhood,
+                "km_away": _rounded(
+                    kilometres(unit.latitude, unit.longitude, place.latitude, place.longitude)
+                ),
+            }
+            for _, unit in arrivals
+        ],
+        **result,
+        "note": "Next, estimate_eta and coverage_impact for the closest units.",
+    }
+
+
+ESTIMATE_ETA_TOOL = {
+    "name": "estimate_eta",
+    "description": (
+        "Estimate the minutes until each of these free ambulances reaches the recorded "
+        "incident, how much later than the fastest allowed one that is, and how much later the "
+        "protocol accepts for this incident. Give several units in one call."
+    ),
+    "strict": True,
+    "input_schema": UNIT_IDS_SCHEMA,
+}
+
+
+def estimate_eta(tool_input: dict, state: ConversationState) -> dict:
+    """Minutes from each unit to the incident (D27), beside what the protocol accepts.
+
+    A unit the protocol does not allow is timed too, and marked: the dispatcher may
+    ask about it. Returns "ok", or "error" naming the unit that cannot be measured.
+    """
+    unit_ids = _unit_ids(tool_input.get("unit_ids") or [])
+    if problem := _incident_problem(state) or _units_problem(unit_ids, state):
+        return {"status": "error", "error": problem}
+
+    incident = state.incident
+    rules = rules_for(incident.call_type, incident.priority)
+    fleet = state.usable_fleet
+    arrivals = eligible_arrivals(fleet, state.place, rules, incident.priority)
+    fastest = arrivals[0][0] if arrivals else None
+    by_id = {unit.unit_id: unit for unit in fleet.free}
+
+    units = []
+    for unit_id in unit_ids:
+        minutes = arrival_minutes(by_id[unit_id], state.place, incident.priority)
+        units.append(
+            {
+                "unit_id": unit_id,
+                "minutes": _rounded(minutes),
+                "minutes_after_fastest": None if fastest is None else _rounded(minutes - fastest),
+                "meets_target": minutes <= rules.target_minutes,
+                "eligible": by_id[unit_id].unit_type in rules.unit_types,
+            }
+        )
+    return {
+        "status": "ok",
+        "units": units,
+        "accepted_delay_minutes": None
+        if fastest is None
+        else _rounded(accepted_delay(fastest, rules)),
+        "target_rule": rules.target_rule,
+        "delay_rule": rules.ceiling_rule,
+        "note": "Estimates in a simulation: they ignore hills, streets and traffic.",
+    }
+
+
+COVERAGE_IMPACT_TOOL = {
+    "name": "coverage_impact",
+    "description": (
+        "Measure what the rest of the city loses if each of these free ambulances is sent, and "
+        "rank the options for the recorded incident. The ranking always compares every allowed "
+        "unit, and is shown to the dispatcher. Call it before proposing any unit."
+    ),
+    "strict": True,
+    "input_schema": UNIT_IDS_SCHEMA,
+}
+
+
+def coverage_impact(tool_input: dict, state: ConversationState) -> dict:
+    """What sending each unit costs the others (D3), and the ranked options (D19, D32).
+
+    The ranking looks at every eligible unit, not only at the ones the model asked
+    about, so the model cannot change it. It goes into the state, for the screen.
+    Returns "ok", or "error" naming the unit that cannot be measured.
+    """
+    unit_ids = _unit_ids(tool_input.get("unit_ids") or [])
+    if problem := _incident_problem(state) or _units_problem(unit_ids, state):
+        return {"status": "error", "error": problem}
+
+    fleet, incident = state.usable_fleet, state.incident
+    units = []
+    for unit_id in unit_ids:
+        impact = coverage.coverage_impact(fleet, unit_id)
+        units.append(
+            {
+                "unit_id": unit_id,
+                "coverage_percent_after": _rounded(100 * impact.after.rate),
+                "expected_minutes_after": _rounded(impact.after.expected_minutes),
+                "minutes_lost_by_others": _rounded(impact.minutes_lost),
+                "worst_neighborhood": impact.worst_neighborhood,
+            }
+        )
+
+    state.options = rank_options(fleet, state.place, incident.call_type, incident.priority)
+    return {
+        "status": "ok",
+        "coverage_percent_before": _rounded(100 * impact.before.rate),
+        "expected_minutes_before": _rounded(impact.before.expected_minutes),
+        "units": units,
+        "ranked_options": [
+            {
+                "unit_id": option.unit_id,
+                "role": option.role,
+                "minutes": _rounded(option.eta_minutes),
+                "coverage_percent_after": _rounded(100 * option.coverage_after),
+                "minutes_lost_by_others": _rounded(option.minutes_lost),
+                "reason": option.reason,
+            }
+            for option in state.options
+        ],
+        "note": (
+            "Propose ranked_options in this order, with these roles. The dispatcher sees them on "
+            "screen and may choose any of them. minutes_lost_by_others adds up all the incidents "
+            "expected in the 70 minutes the unit is away: an upper estimate, in a simulation."
+        ),
+    }
+
+
 # Every tool the model is offered, in a fixed order. Built once and sent unchanged
 # on every request: Haiku 5.5 checks that the tools did not change under its
 # earlier reasoning, and may reject the request if they did.
-TOOLS = [FIND_LOCATION_TOOL, EXTRACT_INCIDENT_TOOL]
+TOOLS = [
+    FIND_LOCATION_TOOL,
+    EXTRACT_INCIDENT_TOOL,
+    LIST_AVAILABLE_UNITS_TOOL,
+    ESTIMATE_ETA_TOOL,
+    COVERAGE_IMPACT_TOOL,
+]
 
 # The Python function behind each tool name.
-_FUNCTIONS = {"find_location": find_location, "extract_incident": extract_incident}
+_FUNCTIONS = {
+    "find_location": find_location,
+    "extract_incident": extract_incident,
+    "list_available_units": list_available_units,
+    "estimate_eta": estimate_eta,
+    "coverage_impact": coverage_impact,
+}
 
 
 def run_tool(name: str, tool_input: dict, state: ConversationState) -> dict:

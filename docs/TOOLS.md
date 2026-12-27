@@ -116,3 +116,76 @@ Strict tool use should make the first three impossible; the checks stay because 
 decision reads the draft. The last is the one that stops an invented place.
 
 **Tests:** `tests/test_tools.py`.
+
+## The fleet tools
+
+The next three only read the simulated fleet. All of them need a complete incident, and return
+the same errors when they cannot answer:
+
+| Cause | Result |
+|---|---|
+| No incident, no place or no priority | `{"status": "error", "error": "..."}`, saying which one is missing and to ask for it |
+| `unit_ids` empty, or a unit that is busy, out of service or not on duty | `{"status": "error", "error": "M515 is busy."}` |
+
+Every number is an estimate over a simulated fleet. **Tests:** `tests/test_tools.py`.
+
+### `list_available_units`
+
+**Purpose.** The ambulances that are free **and** that the protocol allows for this incident, the
+closest first, with the rule that allows them (D9).
+
+**Writes state:** yes — `ConversationState.unavailable`, the units the dispatcher said are out of
+service, and it empties `options`. The fleet does not change (D8).
+
+**Parameters** (`LIST_UNITS_SCHEMA`, strict): `unavailable_units`, a list of unit ids, optional.
+Every unit that is out of service now; an empty list means that all are back. Left out, the
+earlier list is kept.
+
+**Returns:**
+
+```json
+{
+  "status": "ok",
+  "units": [{"unit_id": "AM102", "unit_type": "PRIVATE", "neighborhood": "Sunset/Parkside", "km_away": 3.2}],
+  "protocol_rule": "Rule 3. For Medical Incident or Other with priority 3, ...",
+  "out_of_service": [],
+  "free_but_not_allowed": [{"unit_id": "AM213", "unit_type": "BLS"}],
+  "note": "..."
+}
+```
+
+**Failures.** With no unit to list, `"status": "none_available"` and a `"reason"`: none is free, or
+the protocol allows none of those that are. An id in `unavailable_units` that is not on duty is an
+error, and the earlier list is kept.
+
+### `estimate_eta`
+
+**Purpose.** Minutes until each unit reaches the incident (D27), beside what the protocol accepts.
+
+**Writes state:** no.
+
+**Parameters** (`UNIT_IDS_SCHEMA`, strict): `unit_ids`, a list of unit ids, required.
+
+**Returns** for each unit `minutes`, `minutes_after_fastest` (after the fastest allowed unit),
+`meets_target` and `eligible`; and for the incident `accepted_delay_minutes`, `target_rule` and
+`delay_rule`. A unit that the protocol does not allow is timed too, with `"eligible": false`.
+
+### `coverage_impact`
+
+**Purpose.** What the rest of the city loses if each unit is sent (D3), and the ranked options
+for the incident (D19, D32).
+
+**Writes state:** yes — `ConversationState.options`, which the interface shows.
+
+**Parameters** (`UNIT_IDS_SCHEMA`, strict): `unit_ids`, a list of unit ids, required.
+
+**Returns:**
+
+- `coverage_percent_before` and `expected_minutes_before`, for the city now;
+- `units`: for each one asked about, the same two numbers after it leaves,
+  `minutes_lost_by_others` and `worst_neighborhood`;
+- `ranked_options`: at most three, each with its `role`, its numbers and a `reason`. `ranking.py`
+  compares every allowed unit, not only those asked about, so the model cannot change the order.
+
+`minutes_lost_by_others` is `null` when no other unit would be free, because the wait is unknown.
+**Tests of the ranking:** `tests/test_ranking.py`.

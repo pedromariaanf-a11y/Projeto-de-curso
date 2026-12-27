@@ -64,7 +64,13 @@ def start_fleet(seed: int = SEED) -> Fleet:
         in_zone = corners.get_group(neighborhood)
         corner = in_zone.iloc[rng.randrange(len(in_zone))]
         ambulances.append(
-            Ambulance(unit_id, unit_type, float(corner["latitude"]), float(corner["longitude"]))
+            Ambulance(
+                unit_id,
+                unit_type,
+                float(corner["latitude"]),
+                float(corner["longitude"]),
+                neighborhood,
+            )
         )
     return Fleet(tuple(ambulances), tuple(busy))
 

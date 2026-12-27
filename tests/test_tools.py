@@ -1,16 +1,18 @@
-"""Tests for the IncidentDraft schema and the extract_incident tool.
+"""Tests for the tools and their schemas (find_location is in test_places.py).
 
 No model is called: each test hands the tool the dictionary the model would
 send, as strict tool use guarantees it, and checks what the tool does with it.
 """
 
+import json
 from dataclasses import MISSING, fields
 
 import pytest
 
+from secondsmatter.coverage import load_zones
 from secondsmatter.places import Place
 from secondsmatter.schemas import INCIDENT_DRAFT_SCHEMA, IncidentDraft
-from secondsmatter.tools import TOOLS, ConversationState, extract_incident
+from secondsmatter.tools import TOOLS, ConversationState, extract_incident, run_tool
 
 # Keywords the API rejects with a 400 in strict mode (structured outputs,
 # "JSON Schema limitations").
@@ -114,3 +116,143 @@ def test_invalid_input_returns_an_error_and_keeps_the_earlier_draft(bad_input, f
     assert result["status"] == "error"
     assert field in result["error"]
     assert state.incident is earlier
+
+
+# --- The fleet tools ---------------------------------------------------------------
+
+[WEST] = [centre for centre, _ in load_zones() if centre.name == "West of Twin Peaks"]
+
+
+def ready_state(**changes):
+    """A conversation whose incident is complete, in the west of the city."""
+    draft = IncidentDraft(**{**COMPLETE_INPUT, "priority": 3, **changes})
+    return ConversationState(incident=draft, place=WEST)
+
+
+def ids(units):
+    return [unit["unit_id"] for unit in units]
+
+
+# Break caught: a tool answers with half an incident, so the model fills the rest by guessing.
+@pytest.mark.parametrize(
+    ("state", "missing"),
+    [
+        (ConversationState(), "incident"),
+        (ConversationState(incident=IncidentDraft(**COMPLETE_INPUT)), "place"),
+        (ready_state(priority=None), "priority"),
+    ],
+)
+@pytest.mark.parametrize("name", ["list_available_units", "estimate_eta", "coverage_impact"])
+def test_the_fleet_tools_say_what_the_incident_is_missing(name, state, missing):
+    result = run_tool(name, {"unit_ids": ["M515"]}, state)
+
+    assert result["status"] == "error"
+    assert missing in result["error"]
+
+
+# Break caught: a unit that is busy, or that the protocol does not allow, is listed, or the rule
+# that justifies the list is not quoted (D9).
+def test_the_list_has_only_free_and_eligible_units_the_closest_first():
+    state = ready_state()
+
+    result = run_tool("list_available_units", {}, state)
+
+    kilometres = [unit["km_away"] for unit in result["units"]]
+    assert kilometres == sorted(kilometres)
+    assert result["units"][0]["unit_id"] == "AM102"
+    assert {unit["unit_type"] for unit in result["units"]} == {"MEDIC", "PRIVATE"}
+    assert not set(ids(result["units"])) & set(state.fleet.busy)
+    assert result["protocol_rule"].startswith("Rule 3.")
+    assert result["free_but_not_allowed"] == [{"unit_id": "AM213", "unit_type": "BLS"}]
+
+
+# Break caught: an empty list comes without the reason, so the model invents one.
+def test_an_empty_list_says_why():
+    state = ready_state()
+    everyone = [unit.unit_id for unit in state.fleet.free]
+
+    result = run_tool("list_available_units", {"unavailable_units": everyone}, state)
+
+    assert result["status"] == "none_available"
+    assert result["reason"] and result["protocol_rule"]
+
+
+# Break caught: a unit the dispatcher said is out of service is still proposed or counted in the
+# coverage, is forgotten at the next call, or is taken off the simulated fleet (D8).
+def test_a_unit_out_of_service_is_left_out_until_it_is_back():
+    state = ready_state()
+    fleet_before = state.fleet
+
+    listed = run_tool("list_available_units", {"unavailable_units": ["m515"]}, state)
+    again = run_tool("list_available_units", {}, state)
+    impact = run_tool("coverage_impact", {"unit_ids": ["AM102"]}, state)
+    refused = run_tool("estimate_eta", {"unit_ids": ["M515"]}, state)
+
+    assert "M515" not in ids(listed["units"]) + ids(again["units"]) + ids(impact["ranked_options"])
+    assert "out of service" in refused["error"]
+    assert state.fleet is fleet_before
+
+    back = run_tool("list_available_units", {"unavailable_units": []}, state)
+    assert "M515" in ids(back["units"])
+
+
+# Break caught: the minutes or the accepted delay differ from the ones the ranking uses, or a
+# unit the protocol does not allow is timed without saying so.
+def test_the_arrival_times_come_with_what_the_protocol_accepts():
+    result = run_tool("estimate_eta", {"unit_ids": ["M515", "AM102", "AM213"]}, ready_state())
+
+    slower, fastest, not_allowed = result["units"]
+    assert (fastest["minutes"], fastest["minutes_after_fastest"]) == (7.3, 0)
+    assert slower["minutes_after_fastest"] == pytest.approx(0.1, abs=0.05)
+    assert slower["eligible"] and slower["meets_target"]
+    assert not_allowed["eligible"] is False
+    assert result["accepted_delay_minutes"] == 1
+    assert result["target_rule"].startswith("Rule 5.")
+
+
+# Break caught: the ranking depends on which units the model asked about, or the screen shows
+# other options than the ones the model was given.
+def test_the_options_are_ranked_by_our_code_whatever_the_model_asked():
+    state = ready_state()
+
+    result = run_tool("coverage_impact", {"unit_ids": ["AM102"]}, state)
+
+    [asked] = result["units"]
+    assert asked["worst_neighborhood"] == "Sunset/Parkside"
+    assert asked["coverage_percent_after"] < result["coverage_percent_before"]
+    assert ids(result["ranked_options"]) == ["M515", "M584", "AM102"]
+    assert [option.unit_id for option in state.options] == ["M515", "M584", "AM102"]
+    json.dumps(result)  # the agent sends it as JSON
+
+
+# Break caught: the options of an earlier place stay on screen after a correction.
+@pytest.mark.parametrize(
+    ("name", "tool_input"),
+    [("extract_incident", {**COMPLETE_INPUT, "place_id": None}), ("list_available_units", {})],
+)
+def test_options_are_forgotten_when_they_may_be_out_of_date(name, tool_input):
+    state = ready_state()
+    run_tool("coverage_impact", {"unit_ids": ["AM102"]}, state)
+    assert state.options
+
+    run_tool(name, tool_input, state)
+
+    assert state.options == ()
+
+
+# Break caught: a unit that cannot be sent gets numbers, or the error does not name it.
+@pytest.mark.parametrize("name", ["estimate_eta", "coverage_impact"])
+@pytest.mark.parametrize(("unit_ids", "problem"), [(["M000"], "M000"), ([], "unit_ids")])
+def test_units_that_cannot_be_measured_are_named_in_the_error(name, unit_ids, problem):
+    result = run_tool(name, {"unit_ids": unit_ids}, ready_state())
+
+    assert result["status"] == "error"
+    assert problem in result["error"]
+
+
+def test_a_busy_unit_is_reported_as_busy():
+    state = ready_state()
+
+    result = run_tool("estimate_eta", {"unit_ids": [state.fleet.busy[0]]}, state)
+
+    assert "busy" in result["error"]
