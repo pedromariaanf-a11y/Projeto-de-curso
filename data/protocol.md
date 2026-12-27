@@ -40,8 +40,8 @@ and 3.3% of the citizen assists.
 
 ## How fast they should arrive
 
-The time runs from the moment the ambulance is sent until it arrives. When even the fastest
-eligible unit misses the target, no slower alternative is offered.
+The time runs from the moment the ambulance is sent until it arrives. An alternative must meet the
+target too, so when even the fastest eligible unit misses it, no slower one is proposed.
 
 **Rule 5.** With priority 3, the target time is 12 minutes.
 
@@ -53,8 +53,18 @@ eligible unit misses the target, no slower alternative is offered.
 
 ## How much later an alternative may arrive
 
-**Rule 7.** An alternative may arrive at most 1 minute after the fastest eligible unit.
+**Rule 7.** With priority 3, an alternative may arrive at most 1 minute after the fastest eligible
+unit.
 
 *Source:* measured on 100 simulated fleets with limits of 1, 2 and 3 minutes. One minute is the
-smallest, and it still finds a better alternative in 48% of the priority 3 incidents and 36% of
-the priority 2 ones.
+smallest, and it still finds a better alternative in 48% of these incidents.
+
+**Rule 8.** With priority 2, an alternative may arrive at most 2 minutes after the fastest eligible
+unit.
+
+*Source:* the same share of the target time as Rule 7, one minute in every 12 (22 / 12 = 1.8). It
+finds a better alternative in 52% of these incidents.
+
+The limit does not depend on the call type, because the arrivals of 2025 do not: with priority 3 the
+first ambulance arrived within about 12 minutes in 90% of the medical incidents, of the traffic
+collisions and of the fires in buildings alike.

@@ -54,7 +54,7 @@ left out, so the final delivery is judged against the narrower promise.
 
 ### D3 — Two indicators: coverage rate at a 10-minute threshold, and expected response time
 
-**Decided** 4 Dec 2026, extended 26 Dec · in the code (`coverage.py`), no tool uses it yet · §5.5, §7.2
+**Decided** 4 Dec 2026, extended 26 Dec · working (`coverage.py`, `coverage_impact`) · §5.5, §7.2
 
 **Why.** The trade-off the project exists to show has two sides: how fast this call is
 served, and what the next call loses. One number cannot carry both. Both are computed
@@ -117,7 +117,7 @@ would also remove the cost argument.
 
 ### D6 — Structured output: two schemas, `IncidentDraft` and `DispatchRecommendation`
 
-**Decided** 4 Dec 2026 · not yet tried · §5.3
+**Decided** 4 Dec 2026, changed 27 Dec · working · §5.3
 
 **Why.** Exactly two answers are consumed by code, so exactly two are schema-bound. The
 prose the dispatcher reads stays prose. Strict tool schemas mean a malformed field is the
@@ -132,6 +132,11 @@ provider's error, not a parsing bug of ours.
 **Related.** A validation error is returned to the model as a tool result rather than raised,
 so the conversation can correct itself; after one failed correction the agent stops and says
 so. See D11.
+
+**Changed 27 Dec 2026: our code fills `DispatchRecommendation`, not the model** (D32). The proposal
+(§5.3) had the model send it back, which means copying five numbers it had just received. A schema
+guarantees the shape of a number, not that it is the right one. The fields are the ones promised,
+and what the model sends (`unit_ids`) is still schema-bound.
 
 ### D7 — The agent is never forced: `tool_choice` stays on `auto`
 
@@ -171,6 +176,10 @@ every address noted down would add a click per call and protect nothing.
 **Changed 24 Dec 2026: six tools, not five.** `find_location` was added (D29). It reads the
 list of places and remembers what it offered, and acts on nothing.
 
+**27 Dec 2026: a unit out of service is a note, not a change of the fleet.** When the dispatcher says
+"M515 is not available", `list_available_units` writes it in the conversation, and the calculations
+leave that unit out. It is something the dispatcher said, like the incident, and sends nothing.
+
 - *Making `extract_incident` return the draft and letting `agent.py` store it* — D8 would
   hold to the letter, and the tool would change no state at all, which is the argument D20
   rests on.
@@ -179,7 +188,7 @@ list of places and remembers what it offered, and acts on nothing.
 
 ### D9 — The protocol document decides eligibility, on the main path
 
-**Decided** 4 Dec 2026, extended 27 Dec · in the code (`protocol.py`), no tool uses it yet · §5.6
+**Decided** 4 Dec 2026, extended 27 Dec · working (`protocol.py`, `list_available_units`) · §5.6
 
 **Why.** The required component rejects "an upload control that does nothing". Here
 `list_available_units` asks `protocol.py` which unit types serve this call type, so without
@@ -429,7 +438,7 @@ as our assumption. The design does not change; the label does.
 
 ### D19 — The trade-off is minutes against minutes, with a ceiling urgency sets
 
-**Decided** 6 Dec 2026, changed 26 Dec · method only, the ceiling is in D25 · §5.5, §10.3
+**Decided** 6 Dec 2026, changed 26 and 27 Dec · working (`ranking.py`) · §5.5, §10.3
 
 **Why.** Ranking a faster unit against a better-covered one needs the two sides to be
 comparable, and *minutes against percentage points* is not comparable: any exchange rate
@@ -486,8 +495,13 @@ benefit is therefore the change in the expected response time, multiplied by 23.
 - *Known limit:* it is an upper estimate, because it keeps the other units as they are for 70
   minutes. It is shown to the dispatcher as an estimate.
 - *What protects this patient:* the ceiling. However much the others would gain, an
-  alternative arrives at most 1 minute later (D25), and a person confirms. The table was
-  measured with 2 minutes and without the protocol; D25 has the current numbers.
+  alternative arrives at most 1 or 2 minutes later, depending on the priority (D25), and a person
+  confirms. The table was measured with 2 minutes and without the protocol; D25 has the current
+  numbers.
+
+**Changed 27 Dec 2026: the alternative must meet the target too**, not only the fastest unit. The delay
+accepted for an incident is therefore the smaller of the ceiling and the time left until the target.
+Options that are not worth it are now shown as well, marked as such (D32).
 
 **What would change it.** A published source that does state this trade-off. We have not
 found one, and its absence is the gap §4 claims the project fills.
@@ -658,29 +672,36 @@ risks misrepresenting that agency.
 documentation. The document would then cite that source for the meaning; the rules would
 stay ours.
 
-### D25 — The ceiling of D19 is 1 minute, the smallest that still finds alternatives
+### D25 — The ceiling of D19 depends on the priority: 1 minute, or 2
 
-**Decided** 18 Dec 2026 as 2 minutes, changed to 1 on 27 Dec, once measured · was O4 · in the
-protocol, no tool uses it yet · §5.5, §10.3
+**Decided** 18 Dec 2026 as 2 minutes; measured on 27 Dec, 1 minute for priority 3 and 2 for priority 2 ·
+was O4 · working (Rules 7 and 8 of the protocol) · §5.5, §10.3
 
 **Why.** Too tight and the application always recommends the nearest unit; too loose and the
 ceiling stops limiting anything. The rule set on 18 Dec was to measure 1, 2 and 3 minutes and keep
-the smallest one that still produces an alternative often enough. Until then the number was 2,
-provisional. Measured on 100 simulated fleets (`notebooks/04_protocol_rules.ipynb`):
+the smallest one that still produces an alternative often enough. Measured on 100 simulated fleets
+(`notebooks/04_protocol_rules.ipynb`):
 
 | Ceiling | A better alternative exists (priority 3 / 2) | This patient waits longer, on average |
 |---|---|---|
-| **1 min** | **48% / 36%** | **0.2 min / 0.2 min** |
-| 2 min | 63% / 52% | 0.5 / 0.4 |
-| 3 min | 67% / 58% | 0.6 / 0.6 |
+| 1 min | **48%** / 36% | **0.2 min** / 0.2 min |
+| 2 min | 62% / **52%** | 0.5 / **0.4** |
+| 3 min | 66% / 58% | 0.6 / 0.6 |
 
-One minute keeps the feature alive and costs this patient the least. *Often enough* is our
-judgement, not a measurement. The ceiling is shown to the dispatcher in minutes, and nothing is
-dispatched without a confirmation.
+- *Priority 3:* one minute, the smallest, already finds one in half of the incidents.
+- *Priority 2:* those trips are slower, so the same units are more minutes apart. We keep the same share
+  of the target time, one minute in every 12: 22 / 12 = 1.8, so 2 minutes.
+- *Not the call type.* With priority 3, 90% of the medical incidents, the traffic collisions and the
+  fires in buildings are reached within 12.0, 11.9 and 12.1 minutes. Different limits would be invented.
+
+*Often enough* and *the same share* are our judgement, not a measurement. It rests on how fast those
+trips were in 2025, not on what the codes mean. Our code applies the ceiling; the model only
+reads the priority the dispatcher stated (D18).
 
 **Alternatives, and why not.**
-- *Keep 2 minutes* — the city gains more (1.3 minutes per priority 3 incident against 0.8), and
-  this patient waits about twice as long for it.
+- *One ceiling for both* (until 27 Dec) — 1 minute is too tight for priority 2, and 2 makes a priority 3
+  patient wait twice as long.
+- *The model decides how long is acceptable* — a clinical judgement (D4), and it could change each time.
 - *Take it from a published standard* — none we know of states this trade-off.
 - *Drop the ceiling and offer only the fastest unit* — safe, and the application stops doing
   the one thing the proposal says it is for (D19).
@@ -718,7 +739,7 @@ not realistic for an academic demonstration; a service with real users would nee
 
 ### D27 — The arrival time is a formula measured from our own data
 
-**Decided** 24 Dec 2026 · was O1 · in the code (`eta.py`), not used by the assistant yet · §5.5, §10.3
+**Decided** 24 Dec 2026 · was O1 · working (`eta.py`, `estimate_eta`) · §5.5, §10.3
 
 **Why.** Travel minutes = a fixed part + minutes per kilometre in a straight line, like the
 price of a taxi. The objection to this option was that nothing in the data supports the speed,
@@ -772,7 +793,7 @@ the coverage indicators, which look at whole zones, the place is the centre of t
 
 **Known limits.** It ignores hills, one-way streets and traffic, so it is always shown as an
 estimate. The trips it is measured on are not a random sample: they are short gaps after a call
-with no transport. The typical error is larger than the ceiling of 1 minute (D25), so a
+with no transport. The typical error is larger than the ceiling (D25), so a
 difference of a minute or two between units is not certain. When two units are
 compared for the same incident the fixed part is the same, and only the distance decides.
 
@@ -890,7 +911,7 @@ place in the same order: first a curated list of local places, then map services
 
 ### D30 — The fleet is one typical afternoon: 39 units on duty, 13 free
 
-**Decided** 26 Dec 2026 · in the code (`simulation.py`), no tool uses it yet · §5.5
+**Decided** 26 Dec 2026 · working (`simulation.py`) · §5.5
 
 **Why.** The source has no shifts, availability or positions, so we set them, as close to the data
 as it allows (`notebooks/03_fleet_exploration.ipynb`).
@@ -924,6 +945,30 @@ correct it, and the summary keeps what was described.
 
 **Known limit.** A call that fits two types (a person who feels faint in a stuck lift) is recorded as
 one of them. How often the choice is right is unmeasured until the evaluation set exists (D15).
+
+### D32 — Our code ranks the ambulances, and always shows what the best one is compared with
+
+**Decided** 27 Dec 2026 · working with the real model · changes D6, D19 · §5.3, §5.5
+
+**Why.** The order follows one sum, in minutes: how long this patient waits, plus what the other
+incidents lose while the unit is away (D19). `ranking.py` computes it over every allowed unit, whatever
+the model asked about, so the model can neither change the order nor forget the fastest. The
+dispatcher sees up to three units, always with the fastest among them, each with a role:
+
+| Role | When |
+|---|---|
+| Recommended | The lowest sum among the fastest and the units within the accepted delay |
+| Alternative | Also worth it: a lower sum than the fastest. Or the fastest itself, if not recommended |
+| Only to compare | Fills the three places with the next fastest, and says why it is not worth it |
+
+The third role goes beyond §5.5, which offers a slower unit only when it is worth it. In about half of
+the incidents none is, and the screen would show a single ambulance: an order, not a comparison.
+
+**Alternatives, and why not.**
+- *The model ranks the options* — it can copy a number wrong, and the order could change each time.
+- *Only the options that are worth it* — the dispatcher cannot see what was rejected, or why.
+- *Always three proposals* — would recommend units that make things worse.
+- *One tool that does it all* — D8: nothing to chain. The dispatcher also asks about single units.
 
 ---
 

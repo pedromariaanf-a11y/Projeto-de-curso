@@ -27,14 +27,14 @@ def test_each_incident_gets_its_own_rule(call_type, priority, unit_types, rule):
     assert rules.eligibility_rule.startswith(rule)
 
 
-# Break caught: the two target times are swapped, or the ceiling is read from another rule.
-def test_the_target_time_depends_on_the_priority_and_the_ceiling_does_not():
-    urgent, other = rules_for("Medical Incident", 3), rules_for("Medical Incident", 2)
+# Break caught: the numbers of the two priorities are swapped, or one is read from another rule.
+def test_the_target_time_and_the_ceiling_depend_on_the_priority():
+    faster, slower = rules_for("Medical Incident", 3), rules_for("Medical Incident", 2)
 
-    assert (urgent.target_minutes, other.target_minutes) == (12, 22)
-    assert urgent.ceiling_minutes == other.ceiling_minutes == 1
-    assert "12 minutes" in urgent.target_rule
-    assert "1 minute" in urgent.ceiling_rule
+    assert (faster.target_minutes, slower.target_minutes) == (12, 22)
+    assert (faster.ceiling_minutes, slower.ceiling_minutes) == (1, 2)
+    assert "12 minutes" in faster.target_rule
+    assert "2 minutes" in slower.ceiling_rule
 
 
 # Break caught: an incident the model can record has no ambulance that may be sent to it.
@@ -64,6 +64,8 @@ def test_changing_the_document_changes_the_rule():
         ("`Structure Fire / Smoke in Building`", "`Structure Fire`"),  # not a call type
         ("the eligible units are `MEDIC`.", "the eligible units are `TRUCK`."),  # not an ambulance
         ("With priority 2, the target", "With priority 3, the target"),  # one twice, one missing
+        ("With priority 2, an alternative", "With priority 3, an alternative"),  # the same
+        ("With priority 2, an alternative", "An alternative"),  # which priority is it?
         ("For any other incident", "For `Alarms`"),  # leaves incidents without a rule
         ("with priority 3, the eligible", "with priority 2, the eligible"),  # two rules for one
     ],

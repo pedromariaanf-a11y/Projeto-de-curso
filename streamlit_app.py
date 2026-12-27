@@ -25,6 +25,13 @@ FAILED_TURN_MESSAGES = {
     "unexpected_stop": "The assistant stopped unexpectedly.",
 }
 
+# How each role of an option is worded on screen. The roles are set by our code (D32).
+ROLE_LABELS = {
+    "recommended": ":green-badge[Recommended]",
+    "alternative": ":blue-badge[Alternative]",
+    "comparison": ":gray-badge[Only to compare]",
+}
+
 st.set_page_config(page_title="SecondsMatter", page_icon="🚑", layout="wide")
 
 settings = get_settings()
@@ -40,6 +47,19 @@ def start_conversation() -> None:
     """
     st.session_state.conversation = Conversation()
     st.session_state.transcript = []
+
+
+def show_option(option) -> None:
+    """One ranked ambulance: its role, its two costs in minutes, and why it has that role."""
+    with st.container(border=True):
+        st.markdown(f"**{option.unit_id}** ({option.unit_type}) {ROLE_LABELS[option.role]}")
+        lost = "unknown" if option.minutes_lost is None else f"{option.minutes_lost:.1f} min"
+        st.markdown(
+            f"Arrives in **{option.eta_minutes:.1f} min**  \n"
+            f"The other incidents lose **{lost}**  \n"
+            f"City covered within 10 min if it leaves: **{option.coverage_after:.0%}**"
+        )
+        st.caption(option.reason)
 
 
 if "conversation" not in st.session_state:
@@ -88,7 +108,7 @@ if chat_ready and not st.session_state.get("unlocked"):
             st.error("Wrong password.")
     st.stop()
 
-chat_column, draft_column = st.columns([2, 1])
+chat_column, draft_column = st.columns([3, 2])
 
 with chat_column:
     for role, text in st.session_state.transcript:
@@ -141,3 +161,31 @@ with draft_column:
             st.warning("**Priority:** not stated. The assistant asks for it; it never infers it.")
         else:
             st.markdown(f"**Priority:** {draft.priority} (as stated by the dispatcher)")
+
+    if state.options:
+        st.subheader("Ambulances to compare")
+        st.caption(
+            "Ranked by the application, not by the AI. A slower ambulance is proposed only if it "
+            f"arrives at most {state.options[0].accepted_delay:.1f} min after the fastest."
+        )
+        for option in state.options:
+            show_option(option)
+        st.caption(
+            f"**From the protocol (synthetic):** {state.options[0].protocol_rule}  \n"
+            "**Estimated:** the arrival, from the trips of 2025, without hills, streets or "
+            "traffic; and what the others lose in the 70 minutes the ambulance is away, an upper "
+            "estimate.  \n"
+            "**Simulated:** which ambulances are free and where they are."
+        )
+
+    st.subheader("Simulated fleet")
+    fleet = state.usable_fleet
+    st.markdown(
+        f"**{len(fleet.free)}** ambulances free, **{len(fleet.busy)}** busy. "
+        f"City covered within 10 min (estimate): **{state.coverage.rate:.0%}**"
+    )
+    if state.unavailable:
+        st.markdown(f"**Out of service, as you said:** {', '.join(state.unavailable)}")
+    with st.expander("Where the free ambulances are"):
+        for unit in fleet.free:
+            st.markdown(f"`{unit.unit_id}` {unit.unit_type}, {unit.neighborhood}")

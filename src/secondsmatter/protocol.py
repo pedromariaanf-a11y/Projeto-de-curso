@@ -18,7 +18,8 @@ PROTOCOL_PATH = DATA_DIR / "protocol.md"
 _ELIGIBLE = re.compile(r"For (.+?)(?: with priority (\d+))?, the eligible units are (.+)\.")
 _TARGET = re.compile(r"With priority (\d+), the target time is (\d+) minutes\.")
 _CEILING = re.compile(
-    r"An alternative may arrive at most (\d+) minutes? after the fastest eligible unit\."
+    r"With priority (\d+), an alternative may arrive at most (\d+) minutes? "
+    r"after the fastest eligible unit\."
 )
 
 
@@ -51,7 +52,7 @@ def _load() -> dict[tuple[str, int], IncidentRules]:
 def parse_protocol(document: str) -> dict[tuple[str, int], IncidentRules]:
     """The rules for every call type and priority. Raises ValueError, saying what is wrong,
     if a rule cannot be read or if any incident would have no rule, or two."""
-    eligible, any_other, targets, ceilings = {}, [], {}, []
+    eligible, any_other, targets, ceilings = {}, [], {}, {}
 
     for text, sentence in _numbered_rules(document):
         if found := _ELIGIBLE.fullmatch(sentence):
@@ -66,18 +67,20 @@ def parse_protocol(document: str) -> dict[tuple[str, int], IncidentRules]:
         elif found := _TARGET.fullmatch(sentence):
             _add(targets, int(found[1]), (int(found[2]), text), text)
         elif found := _CEILING.fullmatch(sentence):
-            ceilings.append((int(found[1]), text))
+            _add(ceilings, int(found[1]), (int(found[2]), text), text)
         else:
             raise ValueError(f"The protocol has a rule we cannot read: {text}")
 
-    if len(any_other) != 1 or len(ceilings) != 1 or set(targets) != set(PRIORITY_CODES):
+    if len(any_other) != 1 or not set(targets) == set(ceilings) == set(PRIORITY_CODES):
         raise ValueError(
-            "The protocol needs one rule for any other incident, one target time for each "
-            "priority, and one limit for an alternative"
+            "The protocol needs one rule for any other incident and, for each priority, one "
+            "target time and one limit for an alternative"
         )
     return {
         (call_type, priority): IncidentRules(
-            *eligible.get((call_type, priority), any_other[0]), *targets[priority], *ceilings[0]
+            *eligible.get((call_type, priority), any_other[0]),
+            *targets[priority],
+            *ceilings[priority],
         )
         for call_type in CALL_TYPES
         for priority in PRIORITY_CODES

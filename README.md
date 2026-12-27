@@ -7,7 +7,7 @@ NOVA IMS BSc Data Science Capstone Project, 2026/2027.
 > emergency dispatch system. It does not send dispatch instructions or assess clinical
 > priority, and its fleet availability is simulated. Users interact with an AI system.
 
-**Status:** early development. The data layer, the model access, the incident and location tools, the agent loop, tracing and the chat work with the real model; the chat opens only with a password, and the simulated fleet, the coverage and the protocol are built. The tools that let the assistant use them are not built yet.
+**Status:** early development. The data layer, the model access, the incident and location tools, the agent loop, tracing and the chat work with the real model; the chat opens only with a password, and the assistant compares and ranks the ambulances of a simulated fleet. Confirming a simulated dispatch is not built yet.
 
 **Public URL:** https://secondsmatter.streamlit.app/
 
@@ -47,13 +47,14 @@ uv run pytest
 | `src/secondsmatter/config.py` | Settings from environment variables, including the model ID |
 | `src/secondsmatter/prompts.py` | The system prompt: the only place prompt text lives |
 | `src/secondsmatter/llm.py` | Model access: the only module that imports `anthropic` |
-| `src/secondsmatter/schemas.py` | The `IncidentDraft` schema the model's tool input must match, and the list of call types |
+| `src/secondsmatter/schemas.py` | The schemas the model's tool inputs must match, the list of call types, and the recommendation shown to the dispatcher |
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
 | `src/secondsmatter/places.py` | Finds a real place and its neighborhood from what was said; also builds the list |
 | `src/secondsmatter/eta.py` | How long an ambulance takes to reach a place: the only source of arrival times |
 | `src/secondsmatter/simulation.py` | The simulated fleet: which ambulances are free, where they are, and sending one |
 | `src/secondsmatter/coverage.py` | How well the free ambulances cover the city, before and after sending one |
-| `src/secondsmatter/protocol.py` | Reads the rules in `data/protocol.md`: eligible ambulances, target times and the limit for an alternative |
+| `src/secondsmatter/protocol.py` | Reads the rules in `data/protocol.md`: eligible ambulances, target times and the limits for an alternative |
+| `src/secondsmatter/ranking.py` | Which ambulances to propose for an incident, and in which order |
 | `src/secondsmatter/agent.py` | The agent loop: runs tool calls until the model answers |
 | `src/secondsmatter/tracing.py` | Tracing: the only module that imports `langfuse` |
 | `src/secondsmatter/data.py` | Downloads DataSF records and builds the incident, response, fleet and zone tables; measures the travel time |
