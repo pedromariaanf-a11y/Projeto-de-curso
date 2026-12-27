@@ -189,3 +189,32 @@ for the incident (D19, D32).
 
 `minutes_lost_by_others` is `null` when no other unit would be free, because the wait is unknown.
 **Tests of the ranking:** `tests/test_ranking.py`.
+
+## `confirm_dispatch`
+
+**Purpose.** Send one ambulance to the incident, in the simulation, after a person confirms (D4).
+
+**Writes state:** yes — the only tool that changes the fleet (D8). The unit becomes busy, it is added
+to `ConversationState.sent`, and `options` is emptied, because the ranking counted on it.
+
+**Parameters** (`CONFIRM_DISPATCH_SCHEMA`, strict): `unit_id`, required. The one unit that the
+dispatcher asked to send.
+
+**How it runs.** The agent loop checks the request with `dispatch_problem()`. If it is possible, the
+loop stops, the call waits in `Conversation.pending`, and the page shows the unit, its minutes and its
+cost, with Confirm and Cancel. `resolve_pending()` then runs the tool, or tells the model that it was
+declined. `run_tool()` refuses this tool without `confirmed=True`, which only `resolve_pending()` passes.
+
+**Returns** `"status": "sent_in_simulation"` with `unit_id`, `place`, `minutes`,
+`coverage_percent_before`, `coverage_percent_after` and a `note` that no real vehicle was sent. When the
+person cancels, the tool does not run, and the model receives `{"status": "declined", "note": "..."}`.
+
+**Failures.** All of them come back without asking the person:
+
+| Cause | Result |
+|---|---|
+| Incident incomplete, or the unit is busy, out of service or not on duty | The same errors as the fleet tools |
+| The protocol does not allow the unit | `{"status": "error", "error": "AM213 is a BLS, which may not go. Rule 1. ..."}` |
+| A second dispatch in the same reply | `{"status": "error", "error": "Not sent. The dispatcher confirms one dispatch at a time."}` |
+
+**Tests:** `tests/test_agent.py`, `tests/test_tracing.py`.

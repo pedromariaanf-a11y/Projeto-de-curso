@@ -18,14 +18,16 @@ from secondsmatter.places import Place, find_places
 from secondsmatter.protocol import rules_for
 from secondsmatter.ranking import accepted_delay, eligible_arrivals, rank_options
 from secondsmatter.schemas import (
+    CONFIRM_DISPATCH_SCHEMA,
     FIND_LOCATION_SCHEMA,
     INCIDENT_DRAFT_SCHEMA,
     LIST_UNITS_SCHEMA,
     UNIT_IDS_SCHEMA,
     DispatchRecommendation,
+    DispatchRequest,
     IncidentDraft,
 )
-from secondsmatter.simulation import Fleet, start_fleet
+from secondsmatter.simulation import Fleet, send_unit, start_fleet
 
 
 @dataclass
@@ -38,7 +40,8 @@ class ConversationState:
     holds every place find_location has returned, by id. `fleet` is the simulated
     fleet of this conversation, which every conversation starts equal.
     `unavailable` holds the units the dispatcher said cannot be sent, and `options`
-    the ranked units on screen, empty until coverage_impact ranks them.
+    the ranked units on screen, empty until coverage_impact ranks them. `sent` holds
+    the units sent in the simulation, each with the name of the place.
     """
 
     incident: IncidentDraft | None = None
@@ -47,6 +50,7 @@ class ConversationState:
     fleet: Fleet = field(default_factory=start_fleet)
     unavailable: tuple[str, ...] = ()
     options: tuple[DispatchRecommendation, ...] = ()
+    sent: tuple[tuple[str, str], ...] = ()
 
     @property
     def usable_fleet(self) -> Fleet:
@@ -421,6 +425,72 @@ def coverage_impact(tool_input: dict, state: ConversationState) -> dict:
     }
 
 
+CONFIRM_DISPATCH_TOOL = {
+    "name": "confirm_dispatch",
+    "description": (
+        "Ask to send one ambulance to the recorded incident, in the simulation. Call it only "
+        "when the dispatcher says to send a unit. It does not send by itself: the page asks the "
+        "dispatcher to confirm, and the result says whether the unit was sent or declined."
+    ),
+    "strict": True,
+    "input_schema": CONFIRM_DISPATCH_SCHEMA,
+}
+
+
+def dispatch_problem(tool_input: dict, state: ConversationState) -> str | None:
+    """Why this unit cannot be sent to the incident, or None if it can. Checked before a
+    person is asked, and again when the tool runs."""
+    unit_ids = _unit_ids([tool_input.get("unit_id") or ""])
+    if problem := _incident_problem(state) or _units_problem(unit_ids, state):
+        return problem
+    rules = rules_for(state.incident.call_type, state.incident.priority)
+    [unit] = [unit for unit in state.fleet.free if unit.unit_id == unit_ids[0]]
+    if unit.unit_type not in rules.unit_types:
+        return f"{unit.unit_id} is a {unit.unit_type}, which may not go. {rules.eligibility_rule}"
+    return None
+
+
+def dispatch_request(tool_input: dict, state: ConversationState) -> DispatchRequest:
+    """What the person who confirms has to see. Only for a unit without a dispatch_problem."""
+    [unit_id] = _unit_ids([tool_input["unit_id"]])
+    fleet = state.usable_fleet
+    [unit] = [unit for unit in fleet.free if unit.unit_id == unit_id]
+    impact = coverage.coverage_impact(fleet, unit_id)
+    return DispatchRequest(
+        unit_id=unit_id,
+        unit_type=unit.unit_type,
+        place=state.place.name,
+        eta_minutes=arrival_minutes(unit, state.place, state.incident.priority),
+        minutes_lost=impact.minutes_lost,
+        coverage_before=impact.before.rate,
+        coverage_after=impact.after.rate,
+    )
+
+
+def confirm_dispatch(tool_input: dict, state: ConversationState) -> dict:
+    """Mark the unit as busy. The only tool that changes the simulated fleet (D8).
+
+    `run_tool` refuses to call it without a person's confirmation. Returns
+    "sent_in_simulation", or "error" with the reason.
+    """
+    if problem := dispatch_problem(tool_input, state):
+        return {"status": "error", "error": problem}
+
+    request = dispatch_request(tool_input, state)
+    state.fleet = send_unit(state.fleet, request.unit_id)
+    state.sent = (*state.sent, (request.unit_id, request.place))
+    state.options = ()  # ranked with a unit that is now busy
+    return {
+        "status": "sent_in_simulation",
+        "unit_id": request.unit_id,
+        "place": request.place,
+        "minutes": _rounded(request.eta_minutes),
+        "coverage_percent_before": _rounded(100 * request.coverage_before),
+        "coverage_percent_after": _rounded(100 * request.coverage_after),
+        "note": "The dispatcher confirmed. Only the simulation changed: no real vehicle was sent.",
+    }
+
+
 # Every tool the model is offered, in a fixed order. Built once and sent unchanged
 # on every request: Haiku 5.5 checks that the tools did not change under its
 # earlier reasoning, and may reject the request if they did.
@@ -430,6 +500,7 @@ TOOLS = [
     LIST_AVAILABLE_UNITS_TOOL,
     ESTIMATE_ETA_TOOL,
     COVERAGE_IMPACT_TOOL,
+    CONFIRM_DISPATCH_TOOL,
 ]
 
 # The Python function behind each tool name.
@@ -439,11 +510,20 @@ _FUNCTIONS = {
     "list_available_units": list_available_units,
     "estimate_eta": estimate_eta,
     "coverage_impact": coverage_impact,
+    "confirm_dispatch": confirm_dispatch,
 }
 
+# The tools that only run after a person confirms.
+NEEDS_CONFIRMATION = {"confirm_dispatch"}
 
-def run_tool(name: str, tool_input: dict, state: ConversationState) -> dict:
+
+def run_tool(
+    name: str, tool_input: dict, state: ConversationState, confirmed: bool = False
+) -> dict:
     """Run the tool the model asked for, by name.
+
+    `confirmed` is True only when a person has just confirmed this call. Without it, a tool
+    in NEEDS_CONFIRMATION is refused here too, whatever the agent loop does.
 
     A name with no function behind it is answered, not raised (D11): the model
     learns the tool does not exist and can answer differently.
@@ -451,4 +531,10 @@ def run_tool(name: str, tool_input: dict, state: ConversationState) -> dict:
     function = _FUNCTIONS.get(name)
     if function is None:
         return {"status": "error", "error": f"Unknown tool: {name}"}
+    if name in NEEDS_CONFIRMATION and not confirmed:
+        return {
+            "status": "error",
+            "error": dispatch_problem(tool_input, state)
+            or "Not sent. The dispatcher confirms one dispatch at a time.",
+        }
     return function(tool_input, state)

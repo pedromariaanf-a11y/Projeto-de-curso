@@ -155,6 +155,18 @@ UNIT_IDS_SCHEMA = {
     "additionalProperties": False,
 }
 
+CONFIRM_DISPATCH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "unit_id": {
+            "type": "string",
+            "description": "The one unit the dispatcher asked to send.",
+        },
+    },
+    "required": ["unit_id"],
+    "additionalProperties": False,
+}
+
 
 @dataclass(frozen=True)
 class IncidentDraft:
@@ -216,3 +228,16 @@ class DispatchRecommendation:
     expected_response_after: float | None
     minutes_lost: float | None  # by the incidents that arrive while the unit is away
     protocol_rule: str
+
+
+@dataclass(frozen=True)
+class DispatchRequest:
+    """A dispatch that waits for a person: what the page shows beside Confirm and Cancel."""
+
+    unit_id: str
+    unit_type: str
+    place: str
+    eta_minutes: float
+    minutes_lost: float | None  # as in DispatchRecommendation
+    coverage_before: float
+    coverage_after: float

@@ -67,9 +67,9 @@ def agent_turn(message: str, conversation_id: str) -> Iterator[Any]:
 
 
 def end_turn(turn: Any, outcome: str, rounds: int, answer: str) -> None:
-    """Record how the turn ended. Anything but an answer is marked ERROR, so that a
-    filter in Langfuse finds it."""
-    failed = outcome != "answered"
+    """Record how the turn ended. Anything but an answer, or a pause for a person to
+    confirm, is marked ERROR, so that a filter in Langfuse finds it."""
+    failed = outcome not in ("answered", "needs_confirmation")
     turn.update(
         output=_content(answer),
         metadata={"outcome": outcome, "rounds": rounds},
@@ -105,10 +105,12 @@ def tool_call(name: str, call_id: str, tool_input: dict):
 
 def tool_result(step: Any, result: dict) -> None:
     """What the tool returned. A returned error (D11) is marked with a fixed label: its
-    text can quote the input, so it stays with the content."""
+    text can quote the input, so it stays with the content. So is a dispatch that a person
+    declined, to tell it from one that was sent."""
     failed = result.get("status") == "error"
+    declined = result.get("status") == "declined"
     step.update(
         output=_content(result),
         level="ERROR" if failed else None,
-        status_message="tool_error" if failed else None,
+        status_message="tool_error" if failed else "declined" if declined else None,
     )
