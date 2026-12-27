@@ -19,6 +19,7 @@ INCIDENT = {
     "call_type": "Medical Incident",
     "location_text": "Market St and 5th St",
     "summary": "Adult collapsed on the pavement.",
+    "place_id": None,
     "priority": 2,
 }
 

@@ -542,8 +542,8 @@ schema against the documented strict-mode rules before the API ever sees it.
   by line. With four fields the saving does not pay for it.
 - *A fifth field, `units_requested`* — dropped: no planned tool reads it.
 
-**Changed 24 Dec 2026: a fifth field, `place_id`** (D29), optional like the priority and
-reported as missing in the same way. The draft of §5.3 also promised `reported_at` and
+**Changed 24 Dec 2026: a fifth field, `place_id`** (D29), reported as missing in the same way as the
+priority. Since 27 Dec the model must always send it, with `null` when no place fits. The draft of §5.3 also promised `reported_at` and
 `confidence`. Neither is there: no planned tool reads the time, and a model's own score for
 its confidence is not evidence. What replaces it is checkable: an exact or a similar match,
 and a list of what is missing.
@@ -887,6 +887,16 @@ the model searched for "24th Street", which nobody had said:
 
 The first is a repetition: tracing was off in the test that found the failure, so the old code
 was run again until it failed (within 6 tries).
+
+**A second failure found and fixed (27 Dec).** With "Chest pain at Mission Street and 16th Street,
+priority 3." the turn failed 8 times in 20. The model asked for the search and recorded the incident in
+the same reply, before it knew the `place_id`, and then repeated the call without it until the limit of
+requests. `place_id` was optional, so nothing stopped it. It is now required, with `null` when no place
+fits: 20 of 20 answered, each in four requests.
+
+- *A clearer note when the place is missing* — measured, no better: the model still repeated the call.
+- *Telling it in the description to wait for the search* — 20 of 20 answered, but one of them still
+  repeated the call and used all eight requests.
 
 **Alternatives, and why not.**
 - *The dispatcher states the zone* — the simplest and the most reliable, and it asks a person

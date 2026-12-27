@@ -83,7 +83,7 @@ it was matched to.
 |---|---|---|---|
 | `call_type` | string, one of 30 | yes | The type on the list (`CALL_TYPES`) that fits what was described; `Other` if none does (D31). |
 | `location_text` | string | yes | The location exactly as written. |
-| `place_id` | string | no | The id of the place `find_location` returned for it. Left out when none clearly fits. |
+| `place_id` | string or `null` | yes | The id of the place `find_location` returned for it. `null` when none clearly fits. Required, so that the model waits for the search (D29). |
 | `summary` | string | yes | One short sentence. No names or other personal details. |
 | `priority` | integer, `2` or `3` | no | Only if the dispatcher stated it. A label, not a severity: what the codes mean is unconfirmed (`docs/DATA.md`). |
 
@@ -100,8 +100,8 @@ it was matched to.
 ```
 
 When no priority was stated, `"priority": null`, `"missing": ["priority"]`, and a `"note"`
-telling the model to ask the dispatcher rather than infer it (D18). In the same way, with no
-`place_id`, `"place": null` and `"missing": ["place"]` (D29).
+telling the model to ask the dispatcher rather than infer it (D18). In the same way, when
+`place_id` is `null`, `"place": null` and `"missing": ["place"]` (D29).
 
 **Failures.**
 
