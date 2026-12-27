@@ -16,7 +16,7 @@ from secondsmatter.llm import ModelError
 from secondsmatter.schemas import IncidentDraft
 
 INCIDENT = {
-    "call_type": "Medical incident",
+    "call_type": "Medical Incident",
     "location_text": "Market St and 5th St",
     "summary": "Adult collapsed on the pavement.",
     "priority": 2,

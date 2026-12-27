@@ -19,6 +19,41 @@ from dataclasses import dataclass
 # confirmed (docs/DATA.md), so a priority is a label, never a severity.
 PRIORITY_CODES = (2, 3)
 
+# Every call type in the 2025 data, the most common first. The model chooses one of them, so
+# that the protocol's rules, which use the same names, can be applied (D31).
+CALL_TYPES = (
+    "Medical Incident",
+    "Alarms",
+    "Other",
+    "Citizen Assist / Service Call",
+    "Outside Fire",
+    "Traffic Collision",
+    "Structure Fire / Smoke in Building",
+    "Electrical Hazard",
+    "Elevator / Escalator Rescue",
+    "Gas Leak (Natural and LP Gases)",
+    "Smoke Investigation (Outside)",
+    "Vehicle Fire",
+    "Water Rescue",
+    "Odor (Strange / Unknown)",
+    "Fuel Spill",
+    "Administrative",
+    "HazMat",
+    "Extrication / Entrapped (Machinery, Vehicle)",
+    "Explosion",
+    "Industrial Accidents",
+    "Mutual Aid / Assist Outside Agency",
+    "Train / Rail Incident",
+    "High Angle Rescue",
+    "Confined Space / Structure Collapse",
+    "Watercraft in Distress",
+    "Assist Police",
+    "Marine Fire",
+    "Suspicious Package",
+    "Aircraft Emergency",
+    "Train / Rail Fire",
+)
+
 FIND_LOCATION_SCHEMA = {
     "type": "object",
     "properties": {
@@ -52,7 +87,11 @@ INCIDENT_DRAFT_SCHEMA = {
     "properties": {
         "call_type": {
             "type": "string",
-            "description": "The kind of incident, in the dispatcher's own words.",
+            "enum": list(CALL_TYPES),
+            "description": (
+                "The type on this list that fits what the dispatcher described. It says what "
+                "kind of incident it is, not how serious. Use Other only if none fits."
+            ),
         },
         "location_text": {
             "type": "string",
@@ -109,6 +148,9 @@ class IncidentDraft:
             value = data.get(name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Missing required field: {name}")
+
+        if data["call_type"] not in CALL_TYPES:
+            raise ValueError(f"Field call_type is not on the list: {data['call_type']!r}")
 
         priority = data.get("priority")
         if priority is not None and priority not in PRIORITY_CODES:

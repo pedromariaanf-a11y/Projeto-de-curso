@@ -179,7 +179,7 @@ list of places and remembers what it offered, and acts on nothing.
 
 ### D9 — The protocol document decides eligibility, on the main path
 
-**Decided** 4 Dec 2026 · not yet tried · §5.6
+**Decided** 4 Dec 2026, extended 27 Dec · in the code (`protocol.py`), no tool uses it yet · §5.6
 
 **Why.** The required component rejects "an upload control that does nothing". Here
 `list_available_units` asks `protocol.py` which unit types serve this call type, so without
@@ -192,6 +192,14 @@ justifies it. The rule is quoted in the recommendation.
   definition of the feature not counting.
 - *A separate `lookup_protocol_rule` tool* — a sixth tool the model might not call, which
   would make the citation optional. Folding it into `list_available_units` makes it certain.
+
+**Extended 27 Dec 2026, when it was built.**
+- *A rule depends on the call type and the priority.* 94% of the incidents that received an
+  ambulance are `Medical Incident`, so the call type alone would hardly tell two of them apart. The
+  priority is still stated by the dispatcher, never inferred (D18).
+- *Our code reads the rules, not the model:* a rule must be the same every time. A sentence the code
+  does not recognise, a missing rule, or two rules for one case stops it with an error. Skipping
+  the rule in silence would apply another one in its place.
 
 ### D10 — Tracing: Langfuse Cloud EU, content off in production, deleted after the defence
 
@@ -421,7 +429,7 @@ as our assumption. The design does not change; the label does.
 
 ### D19 — The trade-off is minutes against minutes, with a ceiling urgency sets
 
-**Decided** 6 Dec 2026, changed 26 Dec · method only, the ceiling is provisional (D25) · §5.5, §10.3
+**Decided** 6 Dec 2026, changed 26 Dec · method only, the ceiling is in D25 · §5.5, §10.3
 
 **Why.** Ranking a faster unit against a better-covered one needs the two sides to be
 comparable, and *minutes against percentage points* is not comparable: any exchange rate
@@ -477,8 +485,9 @@ benefit is therefore the change in the expected response time, multiplied by 23.
 - *Why not one:* the application would nearly always say "the closest", with a fleet of any size.
 - *Known limit:* it is an upper estimate, because it keeps the other units as they are for 70
   minutes. It is shown to the dispatcher as an estimate.
-- *What protects this patient:* the ceiling does not change. However much the others would gain, an
-  alternative arrives at most 2 minutes later, and a person confirms.
+- *What protects this patient:* the ceiling. However much the others would gain, an
+  alternative arrives at most 1 minute later (D25), and a person confirms. The table was
+  measured with 2 minutes and without the protocol; D25 has the current numbers.
 
 **What would change it.** A published source that does state this trade-off. We have not
 found one, and its absence is the gap §4 claims the project fills.
@@ -618,14 +627,20 @@ stay in `data/` (`sf_zones.csv` and `sf_fleet.csv` are the other two), each one 
 
 ### D24 — The protocol document is written by the team, and labelled synthetic
 
-**Decided** 18 Dec 2026 · was O2 · not yet written · §5.6
+**Decided** 18 Dec 2026 · was O2 · written 27 Dec (`data/protocol.md`) · §5.6
 
 **Why.** The protocol decides which unit types serve each call type (D9), the target time
 for each priority (D18) and the ceiling of D19 (D25). We write it ourselves, from the call
 types that appear in the 2025 data, and label it a synthetic protocol for an academic
-simulation. Its target times are derived from the 2025 data — the 90th percentile of the
-response time for each priority is the first candidate — and the document states each
-derivation. It is quoted, not paraphrased, wherever the application uses it.
+simulation. The document states where each number comes from, and
+`notebooks/04_protocol_rules.ipynb` measures them. It is quoted, not paraphrased, wherever the
+application uses it.
+
+- *Eligible types:* those that were the first ambulance in at least 5% of the incidents of that kind.
+  This describes what was sent in 2025, not what is medically right.
+- *Target times:* the 90th percentile of the response time, 12 minutes for priority 3 and 22 for
+  priority 2. With 13 free units almost no incident misses them (0.2% and 0.1%), so they protect
+  the patient when the fleet empties: with 3 free units, 5.4% and 2.9%.
 
 Two facts make this the honest choice. What the priority codes `2` and `3` mean is not
 confirmed (`docs/DATA.md`), so no published protocol can be mapped onto them without
@@ -643,22 +658,29 @@ risks misrepresenting that agency.
 documentation. The document would then cite that source for the meaning; the rules would
 stay ours.
 
-### D25 — The ceiling of D19 is 2 minutes, provisional until measured
+### D25 — The ceiling of D19 is 1 minute, the smallest that still finds alternatives
 
-**Decided** 18 Dec 2026 · was O4 · not yet built · §5.5, §10.3
+**Decided** 18 Dec 2026 as 2 minutes, changed to 1 on 27 Dec, once measured · was O4 · in the
+protocol, no tool uses it yet · §5.5, §10.3
 
-**Why.** The protocol document (D24) needs a number now, and the measurement needs the
-simulation, which does not exist yet. So the document states **2 minutes, marked
-provisional**. Once the simulation runs, the 2025 incidents are replayed with ceilings of 1,
-2 and 3 minutes, and the smallest one that still produces an alternative often enough for the
-feature to exist is kept. Too tight and the application always recommends the nearest unit;
-too loose and the ceiling stops limiting anything. The final number goes into the document
-with its derivation; whatever it is, it is shown to the dispatcher in minutes, and nothing is
+**Why.** Too tight and the application always recommends the nearest unit; too loose and the
+ceiling stops limiting anything. The rule set on 18 Dec was to measure 1, 2 and 3 minutes and keep
+the smallest one that still produces an alternative often enough. Until then the number was 2,
+provisional. Measured on 100 simulated fleets (`notebooks/04_protocol_rules.ipynb`):
+
+| Ceiling | A better alternative exists (priority 3 / 2) | This patient waits longer, on average |
+|---|---|---|
+| **1 min** | **48% / 36%** | **0.2 min / 0.2 min** |
+| 2 min | 63% / 52% | 0.5 / 0.4 |
+| 3 min | 67% / 58% | 0.6 / 0.6 |
+
+One minute keeps the feature alive and costs this patient the least. *Often enough* is our
+judgement, not a measurement. The ceiling is shown to the dispatcher in minutes, and nothing is
 dispatched without a confirmation.
 
 **Alternatives, and why not.**
-- *Measure first, write no number until then* — purer, and it holds up the protocol document
-  and with it the documents component.
+- *Keep 2 minutes* — the city gains more (1.3 minutes per priority 3 incident against 0.8), and
+  this patient waits about twice as long for it.
 - *Take it from a published standard* — none we know of states this trade-off.
 - *Drop the ceiling and offer only the fastest unit* — safe, and the application stops doing
   the one thing the proposal says it is for (D19).
@@ -750,8 +772,8 @@ the coverage indicators, which look at whole zones, the place is the centre of t
 
 **Known limits.** It ignores hills, one-way streets and traffic, so it is always shown as an
 estimate. The trips it is measured on are not a random sample: they are short gaps after a call
-with no transport. The typical error for priority 2 is larger than the ceiling of 2 minutes
-(D25), so a difference of a minute or two between units is not certain. When two units are
+with no transport. The typical error is larger than the ceiling of 1 minute (D25), so a
+difference of a minute or two between units is not certain. When two units are
 compared for the same incident the fixed part is the same, and only the distance decides.
 
 **Alternatives, and why not.**
@@ -885,12 +907,26 @@ as it allows (`notebooks/03_fleet_exploration.ipynb`).
   appears in ordinary draws, and we report how often.
 - *Start at the centre of the neighborhood* — in 98% of draws two units share one point.
 
+### D31 — The model chooses the call type from the 30 in the data
+
+**Decided** 27 Dec 2026 · was O5 · working with the real model · changes D20 · §5.3
+
+**Why.** The protocol's rules use the dataset's names ("Traffic Collision"), and a dispatcher writes
+in their own words ("Acidente de viação"). The 30 names are a fixed list in the tool's schema, so the
+answer is always one of them. This is classification of text, which a model does well, and not a
+judgement of urgency: the priority stays an input (D18). The dispatcher sees the type and can
+correct it, and the summary keeps what was described.
+
+**Alternatives, and why not.**
+- *Keep the dispatcher's words and match them in code* — a list of synonyms per language, never
+  complete.
+- *Only the types the protocol names* — shorter, but the draft would lose what kind of incident it is.
+
+**Known limit.** A call that fits two types (a person who feels faint in a stuck lift) is recorded as
+one of them. How often the choice is right is unmeasured until the evaluation set exists (D15).
+
 ---
 
 ## Still open
 
-### O5 — How a call type written in free words matches the 30 in the data · due with the protocol
-
-The draft keeps the dispatcher's words ("Acidente de viação"), and the protocol's rules (D9,
-D24) read the dataset's call types ("Traffic Collision"). The likely answer is a fixed list
-in the tool's schema, so that the model chooses one of the 30.
+Nothing at the moment.
