@@ -87,7 +87,8 @@ allows us to drop, and the submission must say so.
 **Later, only if the base is finished:** a "what if" tool that tries a dispatch without
 committing it; questions about the fleet and the zones; several incidents in one
 conversation; releasing a unit back to the fleet; well-known private places in the location
-search.
+search; a map of the free ambulances at their simulated positions (§7.3 of the proposal left
+maps out, so it needs an entry in `docs/DECISIONS.md`).
 
 ## Notebooks
 
