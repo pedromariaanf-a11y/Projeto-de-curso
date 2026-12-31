@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-27. Final submission: 3 Jan 2027, 23:59._
+_Last updated: 2026-12-31. Final submission: 3 Jan 2027, 23:59._
 
 What works, what is missing and what comes next. Course requirements are in
 `docs/COURSE.md`, data notes in `docs/DATA.md`, and every choice with the alternatives it
@@ -17,9 +17,11 @@ beat in `docs/DECISIONS.md` (the D numbers below).
 | 5. Layered architecture | **Built.** Every module exists |
 | 6. Tracing | **Working**, also on the deployed app. The traces of a failure we found and of its fix are in D29 |
 
-Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not required).
+Also missing: the evaluation set (recommended, not required).
 
 ## Done
+
+- **Architecture documentation (`docs/ARCHITECTURE.md`):** the seven layers, request and confirmed-dispatch flows, model vs. deterministic code responsibilities, state/data boundaries, tracing, and key trade-offs.
 
 - **Deployed app:** https://secondsmatter.streamlit.app/, behind a password (D26).
 - **Chat** (`streamlit_app.py`, `agent.py`, `llm.py`, `prompts.py`): a conversation with the
@@ -69,16 +71,15 @@ Also missing: `docs/ARCHITECTURE.md`, and the evaluation set (recommended, not r
   priority 3 and 3.1 min for priority 2 (D27).
 - After changing the API key in the Secrets, the deployed app must be rebooted.
 
-## Next step: `docs/ARCHITECTURE.md`
+## Next step: `README.md` review and fresh-clone check
 
-The layers, the flow of one message and of one confirmed dispatch, and where each decision is made.
+Verify `README.md` from a fresh clone, build the 12-case evaluation set if time permits, and prepare the submission.
 
 ## Plan to the deadline
 
 | Days | Step |
 |---|---|
-| 28–30 Dec | `docs/ARCHITECTURE.md` |
-| 31 Dec | README, and the evaluation set if there is time |
+| 31 Dec | `README.md` review, and the evaluation set if there is time |
 | 1–3 Jan | Margin, a fresh-clone check by a member who has not set the project up, submission |
 
 If time runs out, the evaluation set goes first: it is the only item §7.2 of the proposal
