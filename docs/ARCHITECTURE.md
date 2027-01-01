@@ -7,7 +7,7 @@ provider, the user interface, and the dispatch logic separable and testable with
 API key.
 
 For the reasoning and rejected alternatives behind each design choice, see
-[`docs/DECISIONS.md`](DECISIONS.md) (referenced as `D1`–`D32` below). For tool schemas and
+[`docs/DECISIONS.md`](DECISIONS.md) (referenced as `D1`–`D33` below). For tool schemas and
 failure contracts, see [`docs/TOOLS.md`](TOOLS.md). For dataset provenance and caveats, see
 [`docs/DATA.md`](DATA.md).
 

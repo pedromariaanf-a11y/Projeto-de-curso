@@ -1001,6 +1001,28 @@ the incidents none is, and the screen would show a single ambulance: an order, n
 - *Always three proposals* — would recommend units that make things worse.
 - *One tool that does it all* — D8: nothing to chain. The dispatcher also asks about single units.
 
+### D33 — One conversation holds several incidents, one after the other
+
+**Decided** 1 Jan 2027 · working with the real model, not yet on the deployed app
+
+**Why.** A dispatch costs the next incidents something, and a second incident needed a new conversation,
+with the whole fleet back. Now the unit that was sent stays busy. Over all pairs of the 41 neighborhoods
+(priority 3, weighted by incidents), the first dispatch changes the unit recommended for the second in
+22%. §8 of the proposal planned no new features this late: this lifts a limit of ours, with no new tool.
+
+**What protects the open incident.** The model asks before replacing an incident that no ambulance went
+to. If it does not, the result of `extract_incident` makes it tell the dispatcher. Only the model can
+tell a new incident from a correction, so the code does not block; what can be lost is a draft.
+
+**Measured.** 20 conversations with the real model, in English and Portuguese, all as expected: a small
+test, with our own sentences. The page then showed a failure the test did not look for: the model listed
+the unit it had sent as out of service, "as you said". A busy unit is now left out of that list.
+
+**Alternatives, and why not.**
+- *Several open incidents at once* — every tool, the state and the page would change.
+- *Blocking the replacement in code* — one more required field, filled by the model that misunderstood.
+- *Units that come back after 70 minutes* — the simulation has no clock (D30).
+
 ---
 
 ## Still open

@@ -125,6 +125,30 @@ def test_invalid_input_returns_an_error_and_keeps_the_earlier_draft(bad_input, f
     assert state.incident is earlier
 
 
+# Break caught: an incident that no ambulance went to is replaced and nobody is told (D33). Or the note
+# also comes with a plain correction, or after a dispatch, and the dispatcher is warned for nothing.
+@pytest.mark.parametrize(
+    ("changes", "sent", "noted"),
+    [
+        ({"place_id": "corner-2"}, (), True),
+        ({"place_id": None}, (), True),
+        ({"priority": 3}, (), False),
+        ({"place_id": "corner-2"}, (("M556", CORNER.name),), False),
+    ],
+    ids=["another place", "a place not found yet", "only the priority", "after a dispatch"],
+)
+def test_an_incident_left_without_an_ambulance_is_pointed_out(changes, sent, noted):
+    other = Place("corner-2", "16TH ST / MISSION ST", "Mission", 37.765, -122.42)
+    state = ConversationState(offered={"corner-1": CORNER, "corner-2": other})
+    extract_incident(COMPLETE_INPUT, state)
+    state.sent = sent
+
+    result = extract_incident({**COMPLETE_INPUT, **changes}, state)
+
+    assert result["status"] == "recorded"
+    assert (f"No ambulance was sent to {CORNER.name}" in result.get("note", "")) is noted
+
+
 # --- The fleet tools ---------------------------------------------------------------
 
 [WEST] = [centre for centre, _ in load_zones() if centre.name == "West of Twin Peaks"]
@@ -201,6 +225,18 @@ def test_a_unit_out_of_service_is_left_out_until_it_is_back():
 
     back = run_tool("list_available_units", {"unavailable_units": []}, state)
     assert "M515" in ids(back["units"])
+
+
+# Break caught: the model lists the unit it has just sent, and the page says "Out of service, as you
+# said" about a unit the dispatcher never mentioned. Seen with the real model (D33).
+def test_a_unit_already_sent_is_not_out_of_service():
+    state = ready_state()
+    run_tool("confirm_dispatch", {"unit_id": "M515"}, state, confirmed=True)
+
+    result = run_tool("list_available_units", {"unavailable_units": ["M515", "M584"]}, state)
+
+    assert result["out_of_service"] == ["M584"]
+    assert state.unavailable == ("M584",)
 
 
 # Break caught: the minutes or the accepted delay differ from the ones the ranking uses, or a

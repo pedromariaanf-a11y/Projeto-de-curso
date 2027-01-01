@@ -105,6 +105,10 @@ When no priority was stated, `"priority": null`, `"missing": ["priority"]`, and 
 telling the model to ask the dispatcher rather than infer it (D18). In the same way, when
 `place_id` is `null`, `"place": null` and `"missing": ["place"]` (D29).
 
+When the place changes and no ambulance went to the earlier one, the `note` says so: if this is another
+incident and not a correction, the model has to tell the dispatcher that the earlier one was left
+without an ambulance (D33).
+
 **Failures.**
 
 | Cause | Result | State |
@@ -141,7 +145,7 @@ service, and it empties `options`. The fleet does not change (D8).
 
 **Parameters** (`LIST_UNITS_SCHEMA`, strict): `unavailable_units`, a list of unit ids, optional.
 Every unit that is out of service now; an empty list means that all are back. Left out, the
-earlier list is kept.
+earlier list is kept. A busy unit in it is ignored: it cannot be sent anyway.
 
 **Returns:**
 
