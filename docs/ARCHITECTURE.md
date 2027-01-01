@@ -18,7 +18,7 @@ failure contracts, see [`docs/TOOLS.md`](TOOLS.md). For dataset provenance and c
 SecondsMatter is an academic simulation prototype, never a real dispatch system:
 
 - **AI disclosure (EU AI Act Art. 50) & simulation notices:** [`streamlit_app.py`](../streamlit_app.py)
-  displays persistent notices above the workspace stating that users are interacting with
+  displays one persistent notice above the workspace stating that users are interacting with
   an AI system and that fleet availability and dispatches are simulated.
 - **Public access gate (`D26`):** The chat only renders when both `ANTHROPIC_API_KEY` and
   `APP_PASSWORD` are set and the user enters the matching password (checked with
@@ -62,7 +62,7 @@ flowchart TD
 
 | Layer | Module(s) | Responsibility | Key isolation rule |
 |---|---|---|---|
-| **Interface** | `streamlit_app.py` | Renders password gate, chat transcript, confirmation card, incident draft, ranked options, and simulated fleet status | Builds no prompts; makes no dispatch/ranking decisions; prepends `src/` to `sys.path` (`D13`) |
+| **Interface** | `streamlit_app.py` | Renders password gate, chat transcript, confirmation window, incident draft, ranked options, and simulated fleet status | Builds no prompts; makes no dispatch/ranking decisions; prepends `src/` to `sys.path` (`D13`) |
 | **Conversation logic** | `agent.py` | Runs `run_turn()` and `resolve_pending()`, manages tool-calling loop (`MAX_ROUNDS = 8`), state snapshots, rollback, and dispatch pause | Model-agnostic via injected `send` callable; never imports `anthropic` |
 | **Model access** | `llm.py` | Wraps `anthropic.Anthropic(open_telemetry=False)`, passes `SYSTEM`, `TOOLS`, `MAX_TOKENS = 2048`, `EFFORT = "low"`, translates SDK errors to `ModelError` | **Only** module importing `anthropic` (`D12`) |
 | **Tools** | `tools.py` | Defines the 6 `strict: true` tool definitions (`TOOLS`), owns `ConversationState`, validates inputs, enforces confirmation guard in `run_tool()` | Returns structured `"error"` dicts; never raises into the conversation (`D11`) |
@@ -135,10 +135,11 @@ sequenceDiagram
    and `SYSTEM` and `TOOLS` are sent unchanged on every request so prompt/thinking integrity
    checks in Claude Haiku 5.5 never fail with a `400`.
 2. **All-or-nothing rollback:** If any request in `_run_loop` ends in `ModelError`,
-   `refusal`, `max_tokens` (`cut_off`), `unexpected_stop`, or exceeds `MAX_ROUNDS = 8`
-   (`too_many_steps`), `undo()` deletes messages appended during that turn and restores
-   `ConversationState` and `pending` to the pre-turn snapshot. In `resolve_pending()`,
-   a failure rolls all the way back to the Confirm/Cancel prompt without committing the unit.
+   `refusal`, `max_tokens` (`cut_off`), `unexpected_stop`, exceeds `MAX_ROUNDS = 8`
+   (`too_many_steps`), or our own code breaks (`internal_error`), `undo()` deletes messages
+   appended during that turn and restores `ConversationState` and `pending` to the pre-turn
+   snapshot. In `resolve_pending()`, a failure rolls all the way back to the Confirm/Cancel
+   prompt without committing the unit.
 3. **Defence in depth for `confirm_dispatch` (`D4`):**
    - `agent.py` sorts `tool_use` blocks so `confirm_dispatch` runs last, checks
      `dispatch_problem()` first (returning invalid requests immediately as tool errors
@@ -195,7 +196,7 @@ Runtime execution never calls DataSF (`D14`). Heavy 2025 Parquet snapshots (`sf_
 
 - Enabled only when both `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set; otherwise instantiates `Langfuse(..., tracing_enabled=False)`.
 - `anthropic.Anthropic(open_telemetry=False)` disables the SDK's built-in spans so each request is not double-counted.
-- Each `run_turn()` and `resolve_pending()` opens one root `agent` trace tagged with `session_id=conversation.id`. Inside it, each `llm.send()` is a `generation` span (recording model, input/output tokens, `stop_reason`) and each `_answer()` is a `tool` span (`call_id`, `tool_error` / `declined` status).
+- Each `run_turn()` and `resolve_pending()` opens one root `agent` trace tagged with `session_id=conversation.id`. Inside it, each `llm.send()` is a `generation` span (recording model, input/output tokens, `stop_reason`) and each `_answer()` is a `tool` span (`call_id`, `tool_error` / `declined` status, or the exception type if the tool broke).
 - `TRACE_CONTENT` defaults to `false` (used in production) so prompts, tool inputs/outputs, and replies are omitted; exceptions record `type(error).__name__` rather than error messages that might echo user text.
 
 ### Error Handling (`D11`)

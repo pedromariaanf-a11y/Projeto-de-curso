@@ -12,15 +12,17 @@ Three rules shape it:
   Haiku 5.5 checks that its earlier reasoning still sits on the same messages,
   and may reject the request if it does not.
 - A turn is all or nothing. If it does not end in a normal answer -- a refusal,
-  a cut-off, too many rounds, an API failure -- the conversation and its state
-  go back to exactly how they were before the dispatcher's message. Removing
-  the end of the conversation never touches what earlier reasoning rests on.
+  a cut-off, too many rounds, an API failure, a fault of our own -- the
+  conversation and its state go back to exactly how they were before the
+  dispatcher's message. Removing the end of the conversation never touches what
+  earlier reasoning rests on.
 - A person confirms every dispatch (D4). The loop stops before confirm_dispatch
   runs, keeps the call in `Conversation.pending`, and `resolve_pending` goes on
   with what the person decided.
 """
 
 import json
+import logging
 from dataclasses import dataclass, field, replace
 from typing import Any
 from uuid import uuid4
@@ -36,6 +38,8 @@ from secondsmatter.tools import (
     dispatch_request,
     run_tool,
 )
+
+logger = logging.getLogger(__name__)
 
 # How many requests to the model one dispatcher message may cost. A normal turn
 # takes two to four; the limit stops a model that keeps asking for tools from
@@ -73,10 +77,10 @@ class TurnResult:
     """How a turn ended.
 
     `outcome` is "answered", "needs_confirmation", "refused", "cut_off",
-    "unexpected_stop", "too_many_steps" or "model_error". `text` is the answer when there is one,
-    the reason for a model_error, and empty otherwise. Wording the other
-    outcomes for the screen is the interface's job. `rounds` is how many requests
-    to the model the turn made.
+    "unexpected_stop", "too_many_steps", "model_error" or "internal_error" (a fault of our
+    own). `text` is the answer when there is one, the reason for a model_error, and empty
+    otherwise. Wording the other outcomes for the screen is the interface's job. `rounds` is
+    how many requests to the model the turn made.
     """
 
     outcome: str
@@ -130,7 +134,7 @@ def _save(conversation: Conversation) -> tuple:
 
 def _run_loop(conversation: Conversation, before: tuple, send) -> TurnResult:
     """Ask the model, run the tools it asks for, and repeat until the turn ends or a
-    dispatch needs a person. A turn that fails goes back to `before`."""
+    dispatch needs a person. A turn that fails, for any reason, goes back to `before`."""
     rounds = 0
 
     def undo(outcome: str, text: str = "") -> TurnResult:
@@ -138,42 +142,44 @@ def _run_loop(conversation: Conversation, before: tuple, send) -> TurnResult:
         del conversation.messages[saved_length:]
         return TurnResult(outcome, text, rounds)
 
-    for rounds in range(1, MAX_ROUNDS + 1):
-        try:
+    try:
+        for rounds in range(1, MAX_ROUNDS + 1):
             reply = send(conversation.messages, TOOLS)
-        except ModelError as error:
-            return undo("model_error", str(error))
+            conversation.messages.append({"role": "assistant", "content": reply.content})
 
-        conversation.messages.append({"role": "assistant", "content": reply.content})
+            if reply.stop_reason == "end_turn":
+                return TurnResult("answered", _text_of(reply), rounds)
+            if reply.stop_reason != "tool_use":
+                return undo(_FAILED_STOPS.get(reply.stop_reason, "unexpected_stop"))
 
-        if reply.stop_reason == "end_turn":
-            return TurnResult("answered", _text_of(reply), rounds)
-        if reply.stop_reason != "tool_use":
-            return undo(_FAILED_STOPS.get(reply.stop_reason, "unexpected_stop"))
+            # A dispatch goes last, so that a person sees it with everything else up to date.
+            calls = [block for block in reply.content if block.type == "tool_use"]
+            calls.sort(key=lambda call: call.name in NEEDS_CONFIRMATION)
+            answers, waiting = [], None
+            for call in calls:
+                if (
+                    call.name in NEEDS_CONFIRMATION
+                    and waiting is None
+                    and dispatch_problem(call.input, conversation.state) is None
+                ):
+                    waiting = call
+                else:
+                    answers.append(_answer(call, conversation.state))
 
-        # A dispatch goes last, so that a person sees it with everything else up to date.
-        calls = [block for block in reply.content if block.type == "tool_use"]
-        calls.sort(key=lambda call: call.name in NEEDS_CONFIRMATION)
-        answers, waiting = [], None
-        for call in calls:
-            if (
-                call.name in NEEDS_CONFIRMATION
-                and waiting is None
-                and dispatch_problem(call.input, conversation.state) is None
-            ):
-                waiting = call
-            else:
-                answers.append(_answer(call, conversation.state))
+            if waiting is not None:
+                request = dispatch_request(waiting.input, conversation.state)
+                conversation.pending = PendingDispatch(waiting, request, answers)
+                return TurnResult("needs_confirmation", _text_of(reply), rounds)
 
-        if waiting is not None:
-            request = dispatch_request(waiting.input, conversation.state)
-            conversation.pending = PendingDispatch(waiting, request, answers)
-            return TurnResult("needs_confirmation", _text_of(reply), rounds)
+            # Every tool call of this reply is answered in ONE message.
+            conversation.messages.append({"role": "user", "content": answers})
 
-        # Every tool call of this reply is answered in ONE message.
-        conversation.messages.append({"role": "user", "content": answers})
-
-    return undo("too_many_steps")
+        return undo("too_many_steps")
+    except ModelError as error:
+        return undo("model_error", str(error))
+    except Exception:
+        logger.exception("A fault in the application: the turn was undone")
+        return undo("internal_error")
 
 
 def _answer(call, state: ConversationState, approved: bool | None = None) -> dict:

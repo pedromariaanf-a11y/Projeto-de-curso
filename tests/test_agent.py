@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from secondsmatter import agent
 from secondsmatter.agent import MAX_ROUNDS, Conversation, resolve_pending, run_turn
 from secondsmatter.llm import ModelError
 from secondsmatter.places import Place
@@ -370,3 +371,21 @@ def test_one_confirmation_sends_one_unit():
 
     assert [unit_id for unit_id, _ in conversation.state.sent] == ["M510"]
     assert "M556" not in conversation.state.fleet.busy
+
+
+# Break caught: a fault in our own code, outside a tool, crashes the page and leaves a call without
+# an answer in the conversation, so the API rejects every message after it.
+def test_an_unexpected_failure_undoes_the_turn(monkeypatch):
+    def broken(tool_input, state):
+        raise KeyError("a fault in our code")
+
+    monkeypatch.setattr(agent, "dispatch_request", broken)
+    conversation = ready_conversation()
+    messages_before, state_before = list(conversation.messages), replace(conversation.state)
+
+    result, _ = ask_to_send(conversation)
+
+    assert result.outcome == "internal_error"
+    assert conversation.messages == messages_before
+    assert conversation.state == state_before
+    assert conversation.pending is None

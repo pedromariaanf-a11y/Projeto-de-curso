@@ -11,7 +11,9 @@ Three rules hold for every tool:
   use guarantees matches the tool's schema (D20). Our code runs the function and sends the
   result back.
 - **A tool never raises into the conversation** (D11). A failure is returned as a result
-  with `"status": "error"` and a message the model can act on.
+  with `"status": "error"` and a message the model can act on. If a tool breaks
+  unexpectedly, `run_tool()` takes back what it had changed and returns an error too, with
+  the type of the exception in `exception`.
 - **Only the tools in `TOOLS` are offered**, the same list on every request, and
   `run_tool()` runs one by name. A name with no function behind it comes back as
   `{"status": "error", "error": "Unknown tool: <name>"}`, sent to the model as an error

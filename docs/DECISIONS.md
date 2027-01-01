@@ -260,11 +260,18 @@ The version is 5.1.0, the one the handbook pins, not the newest.
 
 ### D11 — Failures: transient ones retried twice, everything else returned to the agent
 
-**Decided** 4 Dec 2026 · not yet tried · §5.5
+**Decided** 4 Dec 2026 · working, in tests, since 1 Jan · §5.5
 
 **Why.** The required component says a tool failure must come back as a result the agent can
 act on. A rate limit or a 5xx is worth retrying; a unit that does not exist is not — it is
 information the agent should use to answer differently.
+
+**1 Jan 2027: faults of our own.** A tool that breaks also returns an error, and what it had
+changed is taken back, so a dispatch that fails never leaves a unit busy. A fault anywhere
+else undoes the turn (D21). Both go to the app's log with their text, because a handled fault is
+easy to miss; only people with write access to the repository can open it. A 429 can mean two
+things, and the page says which: too many requests, so wait a minute, or the spending limit,
+which no wait fixes.
 
 **Alternatives, and why not.**
 - *Raising exceptions* — kills the conversation and loses the context the dispatcher built.
@@ -574,10 +581,10 @@ for, appends the results and asks again, until the model answers. Four rules sha
   may reject a request with a 400 if an earlier message, the system prompt or a tool
   changed ("preserved thinking" in the API documentation).
 - **A turn is all or nothing.** A turn that does not end in a normal answer — a refusal, a
-  cut-off at `max_tokens`, too many rounds, an API failure — puts the messages *and* the
-  state back as they were before the dispatcher's message. Removing the end of the
-  conversation never touches what earlier reasoning rests on, and restoring the state too
-  keeps the draft on screen and the model's memory in agreement.
+  cut-off at `max_tokens`, too many rounds, an API failure, a fault of our own — puts the
+  messages *and* the state back as they were before the dispatcher's message. Removing the
+  end of the conversation never touches what earlier reasoning rests on, and restoring the
+  state too keeps the draft on screen and the model's memory in agreement.
 - **At most eight requests per dispatcher message** (five until 24 Dec: a search, a draft
   and three fleet tools, one at a time, already need six). A normal turn takes two to four; the
   limit stops a model that keeps asking for tools from spending the budget.
