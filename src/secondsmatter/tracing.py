@@ -106,11 +106,12 @@ def tool_call(name: str, call_id: str, tool_input: dict):
 def tool_result(step: Any, result: dict) -> None:
     """What the tool returned. A returned error (D11) is marked with a fixed label: its
     text can quote the input, so it stays with the content. So is a dispatch that a person
-    declined, to tell it from one that was sent."""
-    failed = result.get("status") == "error"
-    declined = result.get("status") == "declined"
+    declined, to tell it from one that was sent. A tool that broke is marked with the type
+    of the exception, to tell a fault of ours from a tool that said no."""
+    status = result.get("status")
+    labels = {"error": result.get("exception", "tool_error"), "declined": "declined"}
     step.update(
         output=_content(result),
-        level="ERROR" if failed else None,
-        status_message="tool_error" if failed else "declined" if declined else None,
+        level="ERROR" if status == "error" else None,
+        status_message=labels.get(status),
     )

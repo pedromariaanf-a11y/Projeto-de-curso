@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-31. Final submission: 3 Jan 2027, 23:59._
+_Last updated: 2027-01-01. Final submission: 3 Jan 2027, 23:59._
 
 What works, what is missing and what comes next. Course requirements are in
 `docs/COURSE.md`, data notes in `docs/DATA.md`, and every choice with the alternatives it
@@ -25,8 +25,9 @@ Also missing: the evaluation set (recommended, not required).
 
 - **Deployed app:** https://secondsmatter.streamlit.app/, behind a password (D26).
 - **Chat** (`streamlit_app.py`, `agent.py`, `llm.py`, `prompts.py`): a conversation with the
-  real model, with the incident draft beside it. A failed turn is undone and can be sent
-  again (D21).
+  real model, with the incident draft beside it. A turn that fails, for any reason, is undone
+  and can be sent again (D21). A tool that breaks is reported to the model (D11). The message
+  box closes while an answer is being written, so a second message cannot mix with the first.
 - **Location search** (`places.py`): finds the real place and its neighborhood from what the
   caller said, or asks (D29).
 - **Arrival time** (`eta.py`): a formula measured from the 2025 data (D27).
@@ -43,9 +44,10 @@ Also missing: the evaluation set (recommended, not required).
 - **Fleet tools and ranking** (`tools.py`, `ranking.py`): the assistant lists the ambulances that may
   go, times them, measures what the city loses, and shows up to three, ranked by our code (D32). It
   leaves out a unit the dispatcher says is out of service.
-- **Confirmed dispatch** (`agent.py`, `tools.py`): when the dispatcher says to send a unit, the assistant
-  stops and the page asks. Only Confirm makes the unit busy, and only in the simulation (D4, D21).
-- **Tests:** 115, run on every push and pull request. None calls the API or sends a trace.
+- **Confirmed dispatch** (`streamlit_app.py`, `agent.py`, `tools.py`): when the dispatcher says to send
+  a unit, the assistant stops and a window asks, with Confirm and Cancel. Only Confirm makes the unit
+  busy, and only in the simulation (D4, D21).
+- **Tests:** 120, run on every push and pull request. None calls the API or sends a trace.
 
 ## Known limitations
 

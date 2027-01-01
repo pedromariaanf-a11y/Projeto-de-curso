@@ -5,10 +5,11 @@ send, as strict tool use guarantees it, and checks what the tool does with it.
 """
 
 import json
-from dataclasses import MISSING, fields
+from dataclasses import MISSING, fields, replace
 
 import pytest
 
+from secondsmatter import tools
 from secondsmatter.coverage import load_zones
 from secondsmatter.places import Place
 from secondsmatter.schemas import INCIDENT_DRAFT_SCHEMA, IncidentDraft
@@ -262,3 +263,19 @@ def test_a_busy_unit_is_reported_as_busy():
     result = run_tool("estimate_eta", {"unit_ids": [state.fleet.busy[0]]}, state)
 
     assert "busy" in result["error"]
+
+
+# Break caught: an unexpected failure in a tool escapes and ends the conversation (D11), or the unit
+# stays busy while the model is told that nothing changed. Here the tool breaks after sending it.
+def test_a_tool_that_breaks_returns_an_error_and_changes_nothing(monkeypatch):
+    def broken(value):
+        raise KeyError("a fault in our code")
+
+    monkeypatch.setattr(tools, "_rounded", broken)
+    state = ready_state()
+    before = replace(state)
+
+    result = run_tool("confirm_dispatch", {"unit_id": "M515"}, state, confirmed=True)
+
+    assert result["status"] == "error"
+    assert state == before

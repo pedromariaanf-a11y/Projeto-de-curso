@@ -86,6 +86,15 @@ def send(messages: list[MessageParam], tools: list[ToolParam]) -> Message:
     # Python uses the first `except` that matches.
     except anthropic.AuthenticationError as error:
         raise ModelError("The API key is missing or invalid (see .env.example).") from error
+    except anthropic.EnforcedSpendLimitReachedError as error:
+        # A kind of RateLimitError, with the same 429, but no wait fixes this one.
+        raise ModelError(
+            "The model API has reached its spending limit, so waiting will not help."
+        ) from error
+    except anthropic.RateLimitError as error:
+        raise ModelError(
+            "The model API is receiving too many requests. Wait a minute before the next try."
+        ) from error
     except anthropic.APIConnectionError as error:
         raise ModelError("Could not reach the model API. Check the network connection.") from error
     except anthropic.APIStatusError as error:

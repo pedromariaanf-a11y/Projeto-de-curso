@@ -7,7 +7,7 @@ import httpx2
 import pytest
 from opentelemetry.trace import StatusCode
 
-from secondsmatter import llm
+from secondsmatter import llm, tools
 from secondsmatter.agent import Conversation, resolve_pending, run_turn
 from secondsmatter.places import Place
 from secondsmatter.schemas import IncidentDraft
@@ -112,6 +112,28 @@ def test_a_failed_model_call_is_marked_without_the_error_text(monkeypatch, scrip
     assert root.status.status_code is StatusCode.ERROR
     assert root.status.description == "model_error"
     assert "Zebra" not in generation.to_json() + root.to_json()
+
+
+# Break caught: a fault in a tool ends the turn, or looks in Langfuse like a tool that only said no,
+# or its text, which can quote what was written, leaves with content off.
+def test_a_tool_that_breaks_is_marked_with_the_type_of_the_error(monkeypatch, script, spans):
+    def broken(*words):
+        raise KeyError(*words)
+
+    monkeypatch.setenv("TRACE_CONTENT", "false")
+    monkeypatch.setattr(tools, "find_places", broken)
+    script(
+        reply("tool_use", tool_use("find_location", {"place_name": "Zebra Street"})),
+        reply("end_turn", text("I could not search.")),
+    )
+
+    result = run_turn(Conversation(), "Collapse at Zebra Street.")
+
+    assert result.outcome == "answered"
+    exported = spans()
+    assert exported[1].status.status_code is StatusCode.ERROR
+    assert exported[1].status.description == "KeyError"
+    assert "Zebra" not in "".join(span.to_json() for span in exported)
 
 
 # Break caught: the pause for a person shows up as a failure in Langfuse, the decision is not

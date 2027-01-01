@@ -9,6 +9,7 @@ A tool never raises into the conversation (D11): a failure comes back as a
 result with "status": "error", worded so the model can act on it.
 """
 
+import logging
 from dataclasses import asdict, dataclass, field
 
 from secondsmatter import coverage
@@ -28,6 +29,8 @@ from secondsmatter.schemas import (
     IncidentDraft,
 )
 from secondsmatter.simulation import Fleet, send_unit, start_fleet
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -520,21 +523,37 @@ NEEDS_CONFIRMATION = {"confirm_dispatch"}
 def run_tool(
     name: str, tool_input: dict, state: ConversationState, confirmed: bool = False
 ) -> dict:
-    """Run the tool the model asked for, by name.
+    """Run the tool the model asked for, by name. It never raises (D11).
 
     `confirmed` is True only when a person has just confirmed this call. Without it, a tool
     in NEEDS_CONFIRMATION is refused here too, whatever the agent loop does.
 
-    A name with no function behind it is answered, not raised (D11): the model
-    learns the tool does not exist and can answer differently.
+    A name with no function behind it is answered: the model learns the tool does not
+    exist and can answer differently. So is a tool that breaks. What it had changed is
+    taken back, and the log keeps the details, so that the fault can be found.
     """
     function = _FUNCTIONS.get(name)
     if function is None:
         return {"status": "error", "error": f"Unknown tool: {name}"}
-    if name in NEEDS_CONFIRMATION and not confirmed:
+
+    before = dict(vars(state))  # what to go back to if the tool breaks
+    try:
+        if name in NEEDS_CONFIRMATION and not confirmed:
+            return {
+                "status": "error",
+                "error": dispatch_problem(tool_input, state)
+                or "Not sent. The dispatcher confirms one dispatch at a time.",
+            }
+        return function(tool_input, state)
+    except Exception as error:
+        logger.exception("The tool %s broke", name)
+        vars(state).update(before)
         return {
             "status": "error",
-            "error": dispatch_problem(tool_input, state)
-            or "Not sent. The dispatcher confirms one dispatch at a time.",
+            "error": (
+                "The application failed while running this tool: there is no result, and nothing "
+                "changed. Do not repeat the call or guess the result. Tell the dispatcher what "
+                "could not be done."
+            ),
+            "exception": type(error).__name__,
         }
-    return function(tool_input, state)
