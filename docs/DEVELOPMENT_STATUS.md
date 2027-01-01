@@ -75,7 +75,8 @@ Also missing: the evaluation set (recommended, not required).
   unconfirmed (`docs/DATA.md`).
 - The arrival time ignores hills, streets and traffic. Its typical error is 1.2 min for
   priority 3 and 3.1 min for priority 2 (D27).
-- After changing the API key in the Secrets, the deployed app must be rebooted.
+- After a merge that changes `src/`, or a new API key in the Secrets, the deployed app must be
+  rebooted. Until then it can run the old modules, and it keeps the old key.
 
 ## Next step: `README.md` review and fresh-clone check
 

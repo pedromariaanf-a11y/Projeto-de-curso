@@ -103,10 +103,11 @@ is updated daily, so delete the raw file and rerun to get fresher data.
 
 Deployed on Streamlit Community Cloud from the `main` branch, with `streamlit_app.py` as
 the entrypoint and Python 3.12 (set under Advanced settings). Dependencies are installed
-from `uv.lock`. Every push to `main` redeploys the app. After a merge
-that changes code, open the public app and send one message: the tests cannot see a problem
-that exists only on the server (D13). Secrets are set in the app's
-Secrets settings, using the names in `.env.example`.
+from `uv.lock`. Every push to `main` updates the page at once, but the modules in `src/` can stay
+as they were until the app is rebooted (seen on 1 Jan 2027). After a merge that changes them, reboot it (Manage app ->
+Reboot app), then open the public app and send one message: the tests cannot see a problem that
+exists only on the server (D13). Secrets are set in the app's Secrets settings, using the names
+in `.env.example`.
 
 The chat asks for a password (`APP_PASSWORD`) before it opens, so the public URL cannot
 spend the API budget; without the password set, the chat stays closed. The password is

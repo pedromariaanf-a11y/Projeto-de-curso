@@ -1003,7 +1003,7 @@ the incidents none is, and the screen would show a single ambulance: an order, n
 
 ### D33 — One conversation holds several incidents, one after the other
 
-**Decided** 1 Jan 2027 · working with the real model, not yet on the deployed app
+**Decided** 1 Jan 2027 · working with the real model, also on the deployed app
 
 **Why.** A dispatch costs the next incidents something, and a second incident needed a new conversation,
 with the whole fleet back. Now the unit that was sent stays busy. Over all pairs of the 41 neighborhoods
