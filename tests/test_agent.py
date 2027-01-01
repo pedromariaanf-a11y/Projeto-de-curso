@@ -361,6 +361,30 @@ def test_a_failure_after_confirming_goes_back_to_the_question():
     assert "M556" in conversation.state.fleet.busy
 
 
+# Break caught: the next incident of a conversation starts with the whole fleet again, so what the
+# first dispatch cost is never seen; or its own dispatch replaces the first (D33).
+def test_the_next_incident_is_compared_without_the_unit_already_sent():
+    conversation = ready_conversation()
+    nearby = Place("corner-2", "4TH ST / MARKET ST", "South of Market", 37.786, -122.406)
+    conversation.state.offered = {"corner-2": nearby}
+    ask_to_send(conversation)
+    resolve_pending(conversation, True, send=FakeModel(reply("end_turn", text("Sent."))))
+
+    second = {**INCIDENT, "location_text": "Market St and 4th St", "place_id": "corner-2"}
+    model = FakeModel(
+        reply("tool_use", tool_use("toolu_next", "extract_incident", second)),
+        reply("tool_use", tool_use("toolu_rank", "coverage_impact", {"unit_ids": ["M510"]})),
+        reply("end_turn", text("M510 is recommended.")),
+    )
+    run_turn(conversation, "Another collapse at Market and 4th, priority 2.", send=model)
+    offered = [option.unit_id for option in conversation.state.options]
+    ask_to_send(conversation, unit_id="M510")
+    resolve_pending(conversation, True, send=FakeModel(reply("end_turn", text("Sent."))))
+
+    assert offered and "M556" not in offered
+    assert conversation.state.sent == (("M556", "5TH ST / MARKET ST"), ("M510", nearby.name))
+
+
 # Break caught: two dispatches in one reply are both sent with a single confirmation.
 def test_one_confirmation_sends_one_unit():
     conversation = ready_conversation()

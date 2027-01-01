@@ -162,7 +162,8 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
       missing: the place, the priority, or both. Each comes with a note telling
       the model to ask. Inferring a priority is a clinical judgement the project
       does not make (D18), and a guessed place would make every arrival time
-      wrong (D29).
+      wrong (D29). Another note comes when the place changes and no ambulance went
+      to the earlier one, which may be another incident (D33).
     - "error": what was wrong. The earlier draft, if any, is kept.
 
     The model may only use a place_id that find_location returned in this
@@ -179,6 +180,7 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
             "error": "Unknown place_id. Call find_location and use an id it returns.",
         }
 
+    earlier = state.place
     state.incident = draft
     state.place = state.offered.get(draft.place_id)
     state.options = ()  # ranked for the earlier incident
@@ -195,6 +197,13 @@ def extract_incident(tool_input: dict, state: ConversationState) -> dict:
         notes.append(
             "Priority was not stated. Ask the dispatcher for it; do not infer it "
             "from the description."
+        )
+    # Our code cannot tell a correction from another incident, so the model is told to look.
+    served = {place_name for _, place_name in state.sent}
+    if earlier is not None and earlier.place_id != draft.place_id and earlier.name not in served:
+        notes.append(
+            f"No ambulance was sent to {earlier.name}. If this is another incident and not a "
+            "correction, tell the dispatcher that the earlier one was left without an ambulance."
         )
     result = {
         "status": "recorded",
@@ -272,7 +281,8 @@ def list_available_units(tool_input: dict, state: ConversationState) -> dict:
         on_duty = {unit.unit_id for unit in state.fleet.free} | set(state.fleet.busy)
         if unknown := [unit_id for unit_id in unavailable if unit_id not in on_duty]:
             return {"status": "error", "error": f"Not on duty: {', '.join(unknown)}."}
-        state.unavailable = tuple(unavailable)
+        # A busy unit is left out anyway, and the page would say that the dispatcher said so.
+        state.unavailable = tuple(u for u in unavailable if u not in state.fleet.busy)
     state.options = ()  # ranked with the units that were free before
 
     incident, place = state.incident, state.place
