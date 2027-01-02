@@ -44,8 +44,10 @@ uv run pytest
 | Path | Purpose |
 |---|---|
 | `streamlit_app.py` | Interface only: renders the page and calls `src/secondsmatter/` |
+| `.streamlit/config.toml` | The colours of the page |
+| `src/secondsmatter/city_map.py` | Draws the map: places to click, ambulances, and where the city loses cover |
 | `src/secondsmatter/config.py` | Settings from environment variables, including the model ID |
-| `src/secondsmatter/prompts.py` | The system prompt: the only place prompt text lives |
+| `src/secondsmatter/prompts.py` | The system prompt and the sentences the page writes for the dispatcher: the only place prompt text lives |
 | `src/secondsmatter/llm.py` | Model access: the only module that imports `anthropic` |
 | `src/secondsmatter/schemas.py` | The schemas the model's tool inputs must match, the list of call types, and what the dispatcher is shown: the recommendations and the dispatch to confirm |
 | `src/secondsmatter/tools.py` | The tools the model can ask for (see `docs/TOOLS.md`) |
@@ -136,3 +138,6 @@ after the defence.
 
 `src/secondsmatter/tracing.py` and `tests/conftest.py` follow the pattern of the course's
 [expense-agent](https://github.com/mb-cardoso/expense-agent) example (MIT).
+
+The streets behind the map are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
+© [CARTO](https://carto.com/attributions).

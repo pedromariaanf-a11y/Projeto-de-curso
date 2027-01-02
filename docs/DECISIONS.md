@@ -930,10 +930,11 @@ fits: 20 of 20 answered, each in four requests.
   the demonstration (D14). The free OpenStreetMap one allows about one request per second.
 - *A classifier trained on past addresses* — not tried. It would always answer, also when it
   should ask.
-- *A click on a map* — clear, but §7.3 left maps out, and the conversation does nothing.
+- *Only a click on a map* — clear, but the conversation does nothing. A map that helps the
+  conversation was added later (D34).
 
 **Against the proposal.** §5.5 promised five tools and this is a sixth. §7.3 left out
-geocoding, and this is a simple form of it: a search in a fixed list, with no map and no
+geocoding, and this is a simple form of it: a search in a fixed list, with no
 outside service. We added it because the tests showed the model could not fill the `zone` field that
 §5.3 promised.
 
@@ -1022,6 +1023,32 @@ the unit it had sent as out of service, "as you said". A busy unit is now left o
 - *Several open incidents at once* — every tool, the state and the page would change.
 - *Blocking the replacement in code* — one more required field, filled by the model that misunderstood.
 - *Units that come back after 70 minutes* — the simulation has no clock (D30).
+
+### D34 — A map that opens from the conversation
+
+**Decided** 2 Jan 2027 · working with a scripted model, not yet with the real one (`city_map.py`)
+
+**Why.** A dispatcher who does not know the city cannot name a corner or judge a distance. The
+conversation stays the main part of the page. A button opens the map, and a click only writes the place
+in the message box. The Send button beside each ambulance only writes "Send M515.". The model still
+interprets the call, uses the tools and asks for the confirmation (D4).
+
+**Measured.** The sentence of a click leads back to the same corner in 8,040 of 8,042; the other two are
+motorway ramps whose names repeat. For 967 addresses, the nearest corner is 44 m away (median) and gives
+the same recommended ambulance in 97.8%. An exact address is still typed.
+
+**Against the proposal.** §7.3 left maps out as "presentation, not capability", and §8 planned no new
+features this late. The map is optional: everything works without it. We added it because it shows where
+the city loses cover, which one number cannot.
+
+**Outside service.** Only the streets in the background come from one (CARTO, with OpenStreetMap data).
+No message goes there. Without it, the ambulances, the painted areas and the clicks still work.
+
+**Alternatives, and why not.**
+- *A map always on the page* — tried: it took the space of the conversation.
+- *A form with buttons for the call type and the priority* — fewer words, but it replaces the
+  conversation, which the course requires.
+- *An online address search* — an outside service in the middle of a call (D14).
 
 ---
 

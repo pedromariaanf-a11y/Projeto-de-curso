@@ -55,3 +55,8 @@ You are answering a dispatcher: short, factual sentences, no filler. Reply in th
 language the dispatcher writes in. Keep addresses, call types and unit names exactly
 as they appear, without translating them.
 """
+
+# What the page writes for the dispatcher, in the dispatcher's own name (D34). A place picked on
+# the map goes to the message box, to be completed; the Send button sends its sentence at once.
+PLACE_PICKED = "At {name}, {neighborhood}: "
+SEND_UNIT = "Send {unit_id}."

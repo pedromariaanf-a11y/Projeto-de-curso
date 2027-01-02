@@ -7,7 +7,7 @@ provider, the user interface, and the dispatch logic separable and testable with
 API key.
 
 For the reasoning and rejected alternatives behind each design choice, see
-[`docs/DECISIONS.md`](DECISIONS.md) (referenced as `D1`–`D33` below). For tool schemas and
+[`docs/DECISIONS.md`](DECISIONS.md) (referenced as `D1`–`D34` below). For tool schemas and
 failure contracts, see [`docs/TOOLS.md`](TOOLS.md). For dataset provenance and caveats, see
 [`docs/DATA.md`](DATA.md).
 
@@ -44,11 +44,13 @@ dispatch logic.
 
 ```mermaid
 flowchart TD
-    User["Dispatcher (browser)"] --> UI["Interface: streamlit_app.py"]
+    User["Dispatcher (browser)"] --> UI["Interface: streamlit_app.py, city_map.py"]
+    User -.-> Carto["CARTO: streets behind the map"]
     UI --> Agent["Conversation logic: agent.py"]
     Agent --> LLM["Model access: llm.py"]
     Agent --> Tools["Tools: tools.py"]
     LLM --> Anthropic["Anthropic API (claude-haiku-5-5)"]
+    UI --> Domain
     Tools --> Domain["Domain: places.py, protocol.py, eta.py, simulation.py, coverage.py, ranking.py, data.py"]
     Domain --> Data["Committed runtime data: sf_fleet.csv, sf_zones.csv, sf_places.csv, protocol.md"]
     Agent -.-> Trace["Observability: tracing.py"]
@@ -62,7 +64,7 @@ flowchart TD
 
 | Layer | Module(s) | Responsibility | Key isolation rule |
 |---|---|---|---|
-| **Interface** | `streamlit_app.py` | Renders password gate, chat transcript, confirmation window, incident draft, ranked options, and simulated fleet status | Builds no prompts; makes no dispatch/ranking decisions; prepends `src/` to `sys.path` (`D13`) |
+| **Interface** | `streamlit_app.py`, `city_map.py` | Renders password gate, chat transcript, confirmation window, incident draft, ranked options, simulated fleet status, and the map window (`D34`) | Builds no prompts; makes no dispatch/ranking decisions; `city_map.py` only draws what the domain functions return; the page prepends `src/` to `sys.path` (`D13`) |
 | **Conversation logic** | `agent.py` | Runs `run_turn()` and `resolve_pending()`, manages tool-calling loop (`MAX_ROUNDS = 8`), state snapshots, rollback, and dispatch pause | Model-agnostic via injected `send` callable; never imports `anthropic` |
 | **Model access** | `llm.py` | Wraps `anthropic.Anthropic(open_telemetry=False)`, passes `SYSTEM`, `TOOLS`, `MAX_TOKENS = 2048`, `EFFORT = "low"`, translates SDK errors to `ModelError` | **Only** module importing `anthropic` (`D12`) |
 | **Tools** | `tools.py` | Defines the 6 `strict: true` tool definitions (`TOOLS`), owns `ConversationState`, validates inputs, enforces confirmation guard in `run_tool()` | Returns structured `"error"` dicts; never raises into the conversation (`D11`) |
@@ -128,6 +130,11 @@ sequenceDiagram
     Agent->>LLM: Continue _run_loop() so assistant summarizes outcome
     Agent-->>UI: TurnResult("answered", text)
 ```
+
+The **Map** window and the **Send** buttons add no other way in (`D34`). A click on the map writes the
+place in the message box, and Send writes "Send M515." as the dispatcher's message, so both go through
+`run_turn()`. Their sentences are in `prompts.py`. While a turn runs, the page is drawn with the message
+box, **Map** and **Send** closed.
 
 ### Turn invariants (`D21`)
 
@@ -218,4 +225,5 @@ Runtime execution never calls DataSF (`D14`). Heavy 2025 Parquet snapshots (`sf_
 | Deterministic Python ranking (`D32`) | Letting the model rank or select units | Prevents arithmetic/copy errors and ensures all eligible units—not just those the model inspected—are fairly compared |
 | Linear straight-line ETA (`D27`) | External routing/maps API | Avoids live runtime external dependencies (`D14`) and fits inside a single `arrival_minutes()` function for easy replacement |
 | Local `sf_places.csv` lookup (`D29`) | Live geocoder or model memory | Avoids external API rate limits and prevents hallucinated neighborhoods |
+| Map opened by a button (`D34`) | Map always on the page, or a form with buttons | Keeps the conversation as the way in; only the streets behind the map come from an outside service, and the map works without them |
 | Synthetic `data/protocol.md` (`D24`) | External EMS protocol | Priority codes `2` and `3` in DataSF are unconfirmed; writing and labelling synthetic rules avoids misrepresenting a real agency |
