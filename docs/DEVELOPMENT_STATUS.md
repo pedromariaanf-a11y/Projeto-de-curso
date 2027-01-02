@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2027-01-01. Final submission: 3 Jan 2027, 23:59._
+_Last updated: 2027-01-02. Final submission: 3 Jan 2027, 23:59._
 
 What works, what is missing and what comes next. Course requirements are in
 `docs/COURSE.md`, data notes in `docs/DATA.md`, and every choice with the alternatives it
@@ -50,7 +50,10 @@ Also missing: the evaluation set (recommended, not required).
 - **Incidents one after the other** (`prompts.py`, `tools.py`): after a dispatch, the next incident is
   compared without the unit that was sent. Before replacing an incident that no ambulance went to, the
   assistant asks (D33).
-- **Tests:** 126, run on every push and pull request. None calls the API or sends a trace.
+- **Map** (`city_map.py`, `streamlit_app.py`): a button beside the message box opens the city. A click
+  on a corner writes the place in the message box; a click on a compared ambulance paints where the
+  city loses cover if it leaves. Each compared ambulance has a Send button (D34).
+- **Tests:** 131, run on every push and pull request. None calls the API or sends a trace.
 
 ## Known limitations
 
@@ -59,6 +62,8 @@ Also missing: the evaluation set (recommended, not required).
   confirmation and sometimes compares first and asks which unit.
 - One open incident at a time. Going back to an earlier one means describing it again, and only the
   model can tell a new incident from a correction (D33).
+- The map was tested with a scripted model only. Picking a place replaces what was already typed in the
+  message box. Its lines are not routes, and the streets behind it come from an outside service (D34).
 - A corner on the border of two neighborhoods is offered twice, so the assistant asks which one it is
   (Ashton Avenue and Holloway Avenue).
 - The protocol describes what was sent in 2025, not what is medically right, and its target times
@@ -94,9 +99,7 @@ allows us to drop, and the submission must say so.
 
 **Later, only if the base is finished:** a "what if" tool that tries a dispatch without
 committing it; questions about the fleet and the zones; releasing a unit back to the fleet;
-well-known private places in the location search; a map of the free ambulances at their
-simulated positions (§7.3 of the proposal left maps out, so it needs an entry in
-`docs/DECISIONS.md`).
+well-known private places in the location search.
 
 ## Notebooks
 

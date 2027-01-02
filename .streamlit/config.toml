@@ -1,0 +1,10 @@
+# The look of the page, also on the deployed app. Light, so that the streets of the map can be
+# read. The secrets file of this folder is never committed (see .gitignore).
+[theme]
+base = "light"
+primaryColor = "#15803d"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5f9"
+textColor = "#0f172a"
+borderColor = "#dbe3ec"
+baseRadius = "medium"
